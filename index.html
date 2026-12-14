@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campaña ERP</title>
+<meta name="theme-color" content="#06222e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#ffffff,#0c3242);--ink:light-dark(#06222e,#e4f3f8);--mute:light-dark(#4d6a76,#9dbcc8);--line:light-dark(#bcdbe6,#1d4b5d);--acc:#ff2e7e;--acc2:light-dark(#0b6b8a,#5cc6e8);--ok:light-dark(#11795a,#4fd1a5);--warn:light-dark(#a35a00,#ffb547)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:16px;width:100%}
+textarea{min-height:70px;resize:vertical}
+button{background:var(--ink);color:var(--bg);border:0;border-radius:8px;padding:10px 14px;min-height:42px;cursor:pointer;font-weight:600}
+button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.acc{background:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+a{color:var(--acc2)}
+.hide{display:none!important}
+.muted{color:var(--mute)}
+.small{font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+#login form{background:var(--card);padding:28px;border-radius:14px;width:min(400px,100%);display:grid;gap:12px}
+#login h1{font-size:34px}
+#loginMsg{min-height:20px}
+</style>
+<section id="login" class="hide">
+  <form id="loginForm">
+    <h1>Campaña ERP</h1>
+    <p class="muted" style="margin:0">Distribución y comercio · provincia de Las Palmas</p>
+    <label>Email<input id="lEmail" type="email" autocomplete="username" required></label>
+    <label>Contraseña<input id="lPass" type="password" autocomplete="current-password" required></label>
+    <button type="submit">Entrar</button>
+    <button type="button" class="sec" id="lReset">He olvidado la contraseña</button>
+    <div id="loginMsg" class="small muted"></div>
+  </form>
+</section>
+
+<style>
+header{background:#06222e;color:#e4f3f8}
+.top{max-width:1240px;margin:auto;padding:14px 16px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top h1{font-size:26px;flex:1}
+.top .who{font-size:13px;color:#9dbcc8}
+.top button{background:transparent;color:#e4f3f8;border:1px solid #1d4b5d;min-height:36px;padding:6px 10px}
+.kpis{max-width:1240px;margin:auto;padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kpi b{display:block;font:600 28px/1.1 "Space Grotesk",sans-serif}
+.kpi span{font-size:13px;color:#9dbcc8}
+.kpi.hot b{color:#ff2e7e}
+nav{max-width:1240px;margin:auto;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
+nav a{color:#9dbcc8;text-decoration:none;padding:10px 14px;border-radius:10px 10px 0 0;white-space:nowrap;font-weight:600}
+nav a.on{background:var(--bg);color:var(--ink)}
+main{max-width:1240px;margin:auto;padding:18px 16px 60px}
+</style>
+<div id="app" class="hide">
+<header>
+  <div class="top"><h1>Campaña ERP</h1><span class="who" id="who"></span><button id="logout">Salir</button></div>
+  <div class="kpis" id="kpis"></div>
+  <nav id="nav">
+    <a href="#empresas">Empresas</a><a href="#agenda">Agenda</a><a href="#email">Email y formulario</a><a href="#resultados">Resultados</a><a href="#ajustes">Ajustes</a>
+  </nav>
+</header>
+<main>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.bar>*{flex:1 1 150px}
+.bar .grow{flex:3 1 240px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:light-dark(#f1f9fc,#103a4c)}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:600;white-space:nowrap;background:var(--line)}
+.e-Pendiente{background:light-dark(#e3ecef,#21414d)}
+.e-Contactado{background:light-dark(#cfe6ff,#1e3f66)}
+.e-Interesado{background:light-dark(#fff0b8,#5c4a0c)}
+.e-Demo{background:light-dark(#e6d9ff,#3f2c6b)}
+.e-Propuesta{background:light-dark(#ffd9c2,#6b3618)}
+.e-Cliente{background:light-dark(#c9f2df,#15553d)}
+.e-No{background:light-dark(#ffd6e3,#6b1f38)}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px}
+.pager button{min-height:36px;padding:6px 12px}
+.late{color:var(--acc);font-weight:600}
+@media(max-width:700px){.c-hide{display:none}}
+</style>
+<section id="v-empresas" class="view">
+  <div class="bar">
+    <input class="grow" id="fq" placeholder="Buscar empresa, municipio, teléfono o contacto">
+    <select id="fisla"></select><select id="fsub"></select><select id="fest"></select><select id="fcom"></select><select id="ftam"></select>
+    <button id="nuevaEmp" class="acc" style="flex:0 0 auto">+ Empresa</button>
+  </div>
+  <div class="small muted" id="fcount" style="margin-bottom:8px"></div>
+  <div style="overflow-x:auto"><table class="stack"><thead><tr><th>Empresa</th><th>Estado</th><th class="c-hide">Subsector</th><th>Isla · municipio</th><th class="c-hide">Tamaño</th><th>Próximo paso</th><th class="c-hide">Comercial</th></tr></thead><tbody id="tEmp"></tbody></table></div>
+  <div class="pager"><button class="sec" id="pPrev">Anterior</button><span id="pInfo" class="small"></span><button class="sec" id="pNext">Siguiente</button></div>
+</section>
+
+<section id="v-agenda" class="view">
+  <div class="bar"><select id="acom"></select><select id="arango"><option value="7">Próximos 7 días y vencidos</option><option value="30">Próximos 30 días y vencidos</option><option value="all">Todo</option></select></div>
+  <div id="agendaList"></div>
+</section>
+
+<style>
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.card{background:var(--card);border-radius:14px;padding:18px;display:grid;gap:10px;align-content:start}
+.card h2{font-size:20px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 140px}
+.note{font-size:13px;color:var(--mute);margin:0}
+</style>
+<section id="v-email" class="view">
+  <div class="grid2">
+    <div class="card">
+      <h2>1 · Exportar contactos para la plataforma</h2>
+      <p class="note">Solo salen las empresas con email de contacto y la casilla «Acepta recibir información» marcada (LSSI). Sin baja ni rebote previo.</p>
+      <div class="row"><select id="xisla"></select><select id="xsub"></select><select id="xest"></select></div>
+      <label>Nombre del envío<input id="xnombre" placeholder="p. ej. Presentación ERP · enero"></label>
+      <div class="row"><button id="xexport">Descargar CSV</button><button class="sec" id="xregistrar">Registrar envío en las fichas</button></div>
+      <div id="xinfo" class="small muted"></div>
+    </div>
+    <div class="card">
+      <h2>2 · Importar resultados del envío</h2>
+      <p class="note">Sube el informe CSV de la plataforma (Brevo, Mailchimp, Acumbamail…). Se casan las filas por email y se leen las columnas de aperturas, clics, rebotes y bajas.</p>
+      <input type="file" id="rfile" accept=".csv,text/csv">
+      <div id="rinfo" class="small muted"></div>
+    </div>
+    <div class="card">
+      <h2>3 · Respuestas del formulario de clientes</h2>
+      <p class="note">El formulario público («Solicita una demo») va en Google Forms o Tally, enlazado desde el email. Exporta sus respuestas a CSV y súbelas aquí: se casan por email o por nombre de empresa, se guardan en la ficha y pasan a «Interesado».</p>
+      <label>Enlace del formulario público<input id="formLink" placeholder="https://forms.gle/…"></label>
+      <input type="file" id="ffile" accept=".csv,text/csv">
+      <div id="finfo" class="small muted"></div>
+    </div>
+    <div class="card">
+      <h2>Plantillas</h2>
+      <p class="note">Para copiar a la plataforma. Variables: {empresa}, {contacto}, {comercial}, {formulario}.</p>
+      <select id="tplSel"><option value="presentacion">Presentación del programa</option><option value="propuesta">Envío de propuesta</option></select>
+      <label>Asunto<input id="tplAsunto"></label>
+      <label>Texto<textarea id="tplCuerpo" style="min-height:220px"></textarea></label>
+      <div class="row"><button id="tplGuardar">Guardar plantilla</button><button class="sec" id="tplCopiar">Copiar</button></div>
+      <div id="tplInfo" class="small muted"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px"><h2>Envíos registrados</h2><div id="enviosList" class="small"></div></div>
+</section>
+
+<style>
+.res h2{font-size:22px;margin-bottom:4px}
+.bars{display:grid;gap:6px}
+.br{display:grid;grid-template-columns:minmax(90px,170px) 1fr auto;gap:10px;align-items:center;font-size:14px}
+.br .t{height:22px;background:light-dark(#e3eff3,#123d4f);border-radius:6px;overflow:hidden}
+.br .t i{display:block;height:100%;background:var(--acc2)}
+.br .t i.a{background:var(--acc)}
+.big{font:600 40px/1 "Space Grotesk",sans-serif}
+.tbl td,.tbl th{padding:6px 8px}
+</style>
+<section id="v-resultados" class="view res">
+  <div class="grid2" id="resGrid"></div>
+</section>
+
+<section id="v-ajustes" class="view">
+  <div class="grid2">
+    <div class="card"><h2>Equipo</h2><div id="miembros" class="small"></div><p class="note">Para añadir a alguien: créale el usuario en Supabase (Authentication → Users → Add user) y añade su email a la tabla campana_miembros.</p></div>
+    <div class="card"><h2>Importar empresas (CSV)</h2><p class="note">Columnas reconocidas: nombre, subsector, cnae, actividad, tamano, isla, municipio, direccion, telefono, web, contacto_nombre, contacto_email. Se saltan las que ya existen con el mismo nombre.</p><input type="file" id="efile" accept=".csv,text/csv"><div id="einfo" class="small muted"></div></div>
+    <div class="card"><h2>Exportar todo</h2><button class="sec" id="expAll">Descargar empresas e historial (CSV)</button></div>
+  </div>
+</section>
+</main>
+</div>
+
+<style>
+#drawer{position:fixed;inset:0;background:rgb(0 0 0/.35);display:flex;justify-content:flex-end;z-index:20}
+#panel{background:var(--bg);width:min(760px,100%);height:100%;overflow-y:auto;padding:18px 18px 80px;display:grid;gap:14px;align-content:start}
+#panel h2{font-size:26px}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.fg label{display:grid;gap:3px;font-size:13px;color:var(--mute)}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink)}
+.chk input{width:22px;height:22px}
+.hist{display:grid;gap:8px}
+.hist div{background:var(--card);border-radius:10px;padding:10px 12px;font-size:14px}
+.saved{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:99px;font-size:14px;z-index:30}
+</style>
+<div id="drawer" class="hide"><div id="panel"></div></div>
+<div id="toast" class="saved hide"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+{
+const SB_URL='https://zhgwdzqskrfwuavogetq.supabase.co';
+const SB_KEY='sb_publishable_eO_2M7exSjwj6_x--r1ZIQ_I0FqSrrs';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+
+const ESTADOS=['Pendiente','Contactado','Interesado','Demo agendada','Propuesta enviada','Cliente','No interesado'];
+const EMBUDO=['Contactado','Interesado','Demo agendada','Propuesta enviada','Cliente'];
+const CANALES=['Llamada','Email','Visita','LinkedIn','WhatsApp','Formulario'];
+const RESULTADOS=['Sin respuesta','Hablado','Pide información','Interesado','Demo agendada','Propuesta enviada','No interesado','Cliente'];
+const ISLAS=['Gran Canaria','Lanzarote','Fuerteventura','La Graciosa'];
+const ABIERTOS=['Interesado','Demo agendada','Propuesta enviada'];
+const TPL_DEF={
+ presentacion:{asunto:'{empresa}: tu stock, pedidos y facturación en un solo programa',cuerpo:'Hola {contacto}:\n\nGracias por atenderme por teléfono. Como te comenté, trabajamos con distribuidores de Canarias que llevan el almacén, las compras, los pedidos de clientes y la facturación en hojas o programas separados.\n\nNuestro ERP lo une todo: stock en tiempo real por almacén, pedidos y albaranes desde el móvil, facturación con IGIC y control de márgenes por cliente y artículo.\n\nSi quieres verlo con tus propios datos, pide una demo de 30 minutos aquí: {formulario}\n\nUn saludo,\n{comercial}\n\nSi no quieres recibir más correos nuestros, responde con BAJA.'},
+ propuesta:{asunto:'Propuesta para {empresa}',cuerpo:'Hola {contacto}:\n\nComo quedamos tras la demo, te adjunto la propuesta para {empresa}, con los módulos que vimos, el número de usuarios y el plan de puesta en marcha.\n\nSi te parece, la repasamos juntos en una llamada corta esta semana.\n\nUn saludo,\n{comercial}'}
+};
+
+let ME=null, MIEMBROS=[], E=new Map(), I=[], CFG={};
+let page=0; const PER=50;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtF=f=>f?f.split('-').reverse().join('/'):'';
+const eur=n=>(+n||0).toLocaleString('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';
+const estCls=e=>'e-'+String(e||'').split(' ')[0];
+const nomCom=em=>{const m=MIEMBROS.find(x=>x.email.toLowerCase()===String(em||'').toLowerCase());return m?m.nombre:(em||'')};
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.add('hide'),2200)}
+function opts(arr,sel,first){return (first?`<option value="">${esc(first)}</option>`:'')+arr.map(v=>{const [val,lab]=Array.isArray(v)?v:[v,v];return `<option value="${esc(val)}"${val===sel?' selected':''}>${esc(lab)}</option>`}).join('')}
+
+/* ---------- login ---------- */
+async function start(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){$('#login').classList.remove('hide');$('#app').classList.add('hide');return}
+  const email=session.user.email;
+  const {data:mm,error}=await sb.from('campana_miembros').select('*');
+  if(error||!mm||!mm.some(m=>m.email.toLowerCase()===email.toLowerCase())){
+    $('#login').classList.remove('hide');$('#loginMsg').textContent='Tu cuenta ('+email+') no está autorizada para la campaña. Pide que te añadan a campana_miembros.';await sb.auth.signOut();return}
+  MIEMBROS=mm;ME=email;
+  $('#login').classList.add('hide');$('#app').classList.remove('hide');
+  $('#who').textContent=nomCom(ME);
+  await loadAll();subscribe();route();
+}
+$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();$('#loginMsg').textContent='Entrando…';
+  const {error}=await sb.auth.signInWithPassword({email:$('#lEmail').value.trim(),password:$('#lPass').value});
+  if(error){$('#loginMsg').textContent='No se pudo entrar: revisa el email y la contraseña.';return}
+  $('#loginMsg').textContent='';start()});
+$('#lReset').addEventListener('click',async()=>{const em=$('#lEmail').value.trim();if(!em){$('#loginMsg').textContent='Escribe tu email arriba.';return}
+  await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});$('#loginMsg').textContent='Si el email existe, te llegará un enlace para cambiar la contraseña.'});
+$('#logout').addEventListener('click',async()=>{await sb.auth.signOut();location.hash='';location.reload()});
+sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')showNewPass()});
+function showNewPass(){$('#login').classList.remove('hide');$('#loginForm').innerHTML='<h1>Nueva contraseña</h1><label>Contraseña nueva<input id="np" type="password" minlength="8" required autocomplete="new-password"></label><button type="submit">Guardar</button><div id="loginMsg" class="small muted"></div>';
+  $('#loginForm').onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.updateUser({password:$('#np').value});$('#loginMsg').textContent=error?'No se pudo guardar.':'Guardada. Recargando…';if(!error)setTimeout(()=>location.reload(),900)}}
+
+/* ---------- datos ---------- */
+async function fetchAll(table,order){let out=[],from=0;for(;;){const {data,error}=await sb.from(table).select('*').order(order).range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
+async function loadAll(){
+  const [emp,int,cfg]=await Promise.all([fetchAll('campana_empresas','nombre'),fetchAll('campana_interacciones','fecha'),sb.from('campana_config').select('*')]);
+  E=new Map(emp.map(r=>[r.id,r]));I=int;CFG={};(cfg.data||[]).forEach(r=>CFG[r.clave]=r.valor);
+  fillFilters();renderAll();
+}
+function subscribe(){
+  sb.channel('campana').on('postgres_changes',{event:'*',schema:'public',table:'campana_empresas'},p=>{
+    if(p.eventType==='DELETE')E.delete(p.old.id);else E.set(p.new.id,p.new);renderAll(true)})
+  .on('postgres_changes',{event:'*',schema:'public',table:'campana_interacciones'},p=>{
+    if(p.eventType==='DELETE')I=I.filter(x=>x.id!==p.old.id);else{I=I.filter(x=>x.id!==p.new.id);I.push(p.new)}renderAll(true)}).subscribe();
+}
+async function upd(id,patch){const r=E.get(id);Object.assign(r,patch);const {error}=await sb.from('campana_empresas').update(patch).eq('id',id);if(error){toast('No se pudo guardar');console.error(error)}else toast('Guardado');renderAll(true)}
+async function setCfg(k,v){CFG[k]=v;const {error}=await sb.from('campana_config').upsert({clave:k,valor:v});toast(error?'No se pudo guardar':'Guardado')}
+
+/* ---------- filtros y lista ---------- */
+function uniq(f){return [...new Set([...E.values()].map(f).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'))}
+function fillFilters(){
+  const islas=uniq(r=>r.isla),subs=uniq(r=>r.subsector),coms=MIEMBROS.map(m=>[m.email,m.nombre]);
+  $('#fisla').innerHTML=opts(islas,'','Todas las islas')+'<option value="-">Sin isla</option>';
+  $('#fsub').innerHTML=opts(subs,'','Todos los subsectores');
+  $('#fest').innerHTML=opts(ESTADOS,'','Todos los estados');
+  $('#fcom').innerHTML=opts([['-','Sin asignar'],...coms],'','Todos los comerciales');
+  $('#ftam').innerHTML=opts([['pequeña','Pequeña'],['mediana','Mediana'],['-','Sin dato']],'','Cualquier tamaño');
+  $('#acom').innerHTML=opts(coms,ME,'Todo el equipo');
+  $('#xisla').innerHTML=opts(islas,'','Todas las islas');$('#xsub').innerHTML=opts(subs,'','Todos los subsectores');$('#xest').innerHTML=opts(ESTADOS,'','Todos los estados');
+}
+['#fq','#fisla','#fsub','#fest','#fcom','#ftam'].forEach(s=>$(s).addEventListener('input',()=>{page=0;renderEmp()}));
+function match(r,f){
+  if(f.isla&&(f.isla==='-'?r.isla:r.isla!==f.isla))return false;
+  if(f.sub&&r.subsector!==f.sub)return false;
+  if(f.est&&r.estado!==f.est)return false;
+  if(f.com&&(f.com==='-'?r.comercial:String(r.comercial||'').toLowerCase()!==f.com.toLowerCase()))return false;
+  if(f.tam&&(f.tam==='-'?r.tamano:r.tamano!==f.tam))return false;
+  if(f.q){const q=norm(f.q);if(![r.nombre,r.municipio,r.telefono,r.contacto_nombre,r.contacto_email,r.web].some(v=>norm(v).includes(q)))return false}
+  return true}
+function renderEmp(){
+  const f={q:$('#fq').value,isla:$('#fisla').value,sub:$('#fsub').value,est:$('#fest').value,com:$('#fcom').value,tam:$('#ftam').value};
+  const list=[...E.values()].filter(r=>match(r,f)).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+  const pages=Math.max(1,Math.ceil(list.length/PER));page=Math.min(page,pages-1);
+  $('#fcount').textContent=list.length+' empresas';
+  $('#pInfo').textContent=`Página ${page+1} de ${pages}`;
+  const h=hoy();
+  $('#tEmp').innerHTML=list.slice(page*PER,page*PER+PER).map(r=>`<tr data-id="${esc(r.id)}"><td><b>${esc(r.nombre)}</b>${r.telefono?`<div class="small muted">${esc(r.telefono)}</div>`:''}</td><td><span class="pill ${estCls(r.estado)}">${esc(r.estado)}</span></td><td class="c-hide">${esc(r.subsector)}</td><td>${esc(r.isla||'')}${r.municipio?' · '+esc(r.municipio):''}</td><td class="c-hide">${esc(r.tamano||'')}</td><td>${r.proximo_fecha?`<span class="${r.proximo_fecha<h?'late':''}">${fmtF(r.proximo_fecha)}</span> `:''}${esc(r.proximo_paso||'')}</td><td class="c-hide">${esc(nomCom(r.comercial))}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">Ninguna empresa con estos filtros.</td></tr>';
+}
+$('#tEmp').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)openFicha(tr.dataset.id)});
+$('#pPrev').addEventListener('click',()=>{if(page>0){page--;renderEmp()}});
+$('#pNext').addEventListener('click',()=>{page++;renderEmp()});
+
+/* ---------- KPIs ---------- */
+function renderKpis(){
+  const all=[...E.values()],n=all.length;
+  const c=e=>all.filter(r=>r.estado===e).length;
+  const contactadas=all.filter(r=>r.estado!=='Pendiente').length;
+  const pipe=all.filter(r=>ABIERTOS.includes(r.estado)).reduce((s,r)=>s+(+r.valor||0),0);
+  const venc=all.filter(r=>r.proximo_fecha&&r.proximo_fecha<hoy()&&!['Cliente','No interesado'].includes(r.estado)).length;
+  $('#kpis').innerHTML=[[n,'empresas'],[contactadas,'contactadas · '+pct(contactadas,n)],[c('Interesado')+c('Demo agendada')+c('Propuesta enviada'),'oportunidades abiertas'],[c('Cliente'),'clientes'],[eur(pipe),'en pipeline'],[venc,'seguimientos vencidos',venc>0]].map(([v,l,hot])=>`<div class="kpi${hot?' hot':''}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+}
+
+/* ---------- ficha ---------- */
+let OPEN=null;
+function openFicha(id){OPEN=id;renderFicha();$('#drawer').classList.remove('hide')}
+function closeFicha(){OPEN=null;$('#drawer').classList.add('hide')}
+$('#drawer').addEventListener('click',e=>{if(e.target.id==='drawer')closeFicha()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&OPEN)closeFicha()});
+function fld(k,label,type='text',extra=''){const r=E.get(OPEN);return `<label>${esc(label)}<input data-k="${k}" type="${type}" value="${esc(r[k]??'')}" ${extra}></label>`}
+function renderFicha(){
+  const r=E.get(OPEN);if(!r){closeFicha();return}
+  const hist=I.filter(x=>x.empresa_id===r.id).sort((a,b)=>(b.fecha+b.created_at).localeCompare(a.fecha+a.created_at));
+  const q=r.cualif||{},es=r.email_stats||{};
+  const web=r.web?(/^https?:\/\//.test(r.web)?r.web:'https://'+r.web):'';
+  $('#panel').innerHTML=`
+  <div class="row" style="align-items:start"><div style="flex:5"><h2>${esc(r.nombre)}</h2><div class="muted small">${esc([r.subsector,r.actividad,r.tamano&&('empresa '+r.tamano)].filter(Boolean).join(' · '))}</div></div><button class="sec" id="cerrar" style="flex:0 0 auto">Cerrar</button></div>
+  <div class="row small">${r.telefono?`<span>Tel. <b>${esc(r.telefono)}</b></span>`:''}${/^https:\/\//.test(web)||web.startsWith('https://')?`<a href="${esc(web)}" target="_blank" rel="noopener">${esc(r.web)}</a>`:''}<a href="https://www.google.com/search?q=${encodeURIComponent(r.nombre+' '+(r.municipio||'Canarias'))}" target="_blank" rel="noopener">Buscar en Google</a></div>
+  <div class="card"><div class="fg">
+    <label>Estado<select data-k="estado">${opts(ESTADOS,r.estado)}</select></label>
+    <label>Comercial<select data-k="comercial">${opts(MIEMBROS.map(m=>[m.email,m.nombre]),r.comercial||'','Sin asignar')}</select></label>
+    ${fld('valor','Valor estimado (€)','number','min="0" step="100"')}
+    ${fld('proximo_paso','Próximo paso')}
+    ${fld('proximo_fecha','Fecha próximo paso','date')}
+  </div></div>
+  <div class="card"><h3>Persona de contacto</h3><div class="fg">
+    ${fld('contacto_nombre','Nombre')}${fld('contacto_cargo','Cargo')}${fld('contacto_tel','Teléfono directo','tel')}${fld('contacto_email','Email','email')}
+  </div>
+  <label class="chk"><input type="checkbox" data-k="consentimiento" ${r.consentimiento?'checked':''}> Acepta recibir información por email${r.consentimiento_fecha?` <span class="small muted">(${fmtF(r.consentimiento_fecha)}${r.consentimiento_via?', '+esc(r.consentimiento_via):''})</span>`:''}</label>
+  </div>
+  <div class="card"><h3>Registrar contacto</h3>
+    <div class="fg"><label>Fecha<input id="iFecha" type="date" value="${hoy()}"></label><label>Canal<select id="iCanal">${opts(CANALES,'Llamada')}</select></label><label>Resultado<select id="iRes">${opts(RESULTADOS,'Hablado')}</select></label></div>
+    <label class="small muted" style="display:grid;gap:3px">Nota<textarea id="iNota" placeholder="Qué se habló, objeciones, quién decide…"></textarea></label>
+    <button id="iAdd">Guardar contacto</button>
+    <div class="hist">${hist.map(h=>`<div><b>${fmtF(h.fecha)} · ${esc(h.canal)}</b>${h.resultado?' · '+esc(h.resultado):''} <span class="muted small">${esc(nomCom(h.autor))}</span>${h.nota?`<div>${esc(h.nota)}</div>`:''}</div>`).join('')||'<div class="muted">Sin contactos todavía.</div>'}</div>
+  </div>
+  <div class="card"><h3>Cuestionario de cualificación</h3><div class="fg">
+    ${[['software','Programa que usan ahora'],['usuarios','Nº de usuarios'],['almacenes','Nº de almacenes'],['referencias','Nº aprox. de referencias'],['presupuesto','Presupuesto'],['plazo','Plazo de decisión'],['decisor','Quién decide']].map(([k,l])=>`<label>${l}<input data-q="${k}" value="${esc(q[k]||'')}"></label>`).join('')}
+    <label>Interés (1–5)<select data-q="interes">${opts(['','1','2','3','4','5'],String(q.interes||''))}</select></label>
+  </div><label class="small muted" style="display:grid;gap:3px">Problemas que quieren resolver<textarea data-q="problemas">${esc(q.problemas||'')}</textarea></label></div>
+  <div class="card"><h3>Email y formulario</h3>
+    <div class="small">${es.enviados?`Envíos: <b>${es.enviados}</b> · aperturas: <b>${es.aperturas||0}</b> · clics: <b>${es.clics||0}</b>${es.rebote?' · <span class="late">rebotado</span>':''}${es.baja?' · <span class="late">se dio de baja</span>':''}${es.ultimo?` · último: ${esc(es.ultimo)}`:''}`:'<span class="muted">Sin envíos registrados.</span>'}</div>
+    ${r.formulario?`<div class="small"><b>Respuesta al formulario${r.formulario.fecha?' ('+esc(r.formulario.fecha)+')':''}</b>${Object.entries(r.formulario.campos||{}).map(([k,v])=>`<div><span class="muted">${esc(k)}:</span> ${esc(v)}</div>`).join('')}</div>`:''}
+  </div>
+  <div class="card"><h3>Datos de la empresa</h3><div class="fg">
+    ${fld('nombre','Nombre')}${fld('telefono','Teléfono','tel')}${fld('web','Web')}
+    <label>Isla<select data-k="isla">${opts(ISLAS,r.isla||'','—')}</select></label>
+    ${fld('municipio','Municipio')}${fld('direccion','Dirección')}${fld('subsector','Subsector')}
+  </div><label class="small muted" style="display:grid;gap:3px">Notas<textarea data-k="notas">${esc(r.notas||'')}</textarea></label>
+  <p class="note">Fuente: ${esc(r.fuente||'—')}${r.cnae?' · CNAE '+esc(r.cnae):''}</p>
+  <button class="sec" id="borrar">Eliminar empresa</button></div>`;
+  $('#cerrar').onclick=closeFicha;
+  $('#panel').querySelectorAll('[data-k]').forEach(el=>el.addEventListener('change',()=>{
+    const k=el.dataset.k;let v=el.type==='checkbox'?el.checked:el.value;
+    if(el.type==='number')v=v===''?null:+v;else if(v===''&&el.type!=='checkbox')v=null;
+    const patch={[k]:v};
+    if(k==='consentimiento'){patch.consentimiento_fecha=v?hoy():null;patch.consentimiento_via=v?'Llamada':null}
+    upd(OPEN,patch)}));
+  $('#panel').querySelectorAll('[data-q]').forEach(el=>el.addEventListener('change',()=>{const q2={...(E.get(OPEN).cualif||{})};q2[el.dataset.q]=el.value;upd(OPEN,{cualif:q2})}));
+  $('#iAdd').onclick=async()=>{
+    const res=$('#iRes').value,row={empresa_id:OPEN,fecha:$('#iFecha').value||hoy(),canal:$('#iCanal').value,resultado:res,nota:$('#iNota').value.trim()||null,autor:ME};
+    const {data,error}=await sb.from('campana_interacciones').insert(row).select().single();
+    if(error){toast('No se pudo guardar');return}
+    I=I.filter(x=>x.id!==data.id);I.push(data);
+    const r2=E.get(OPEN),patch={ultimo_contacto:row.fecha};
+    const map={'Hablado':'Contactado','Pide información':'Contactado','Interesado':'Interesado','Demo agendada':'Demo agendada','Propuesta enviada':'Propuesta enviada','No interesado':'No interesado','Cliente':'Cliente'};
+    const nuevo=map[res];if(nuevo&&(r2.estado==='Pendiente'||ESTADOS.indexOf(nuevo)>ESTADOS.indexOf(r2.estado)||['No interesado','Cliente'].includes(nuevo)))patch.estado=nuevo;
+    if(res==='Sin respuesta'&&r2.estado==='Pendiente')patch.estado='Contactado';
+    if(!r2.comercial)patch.comercial=ME;
+    await upd(OPEN,patch);renderFicha()};
+  $('#borrar').onclick=async()=>{const b=$('#borrar');if(b.dataset.ok){await sb.from('campana_empresas').delete().eq('id',OPEN);E.delete(OPEN);closeFicha();renderAll()}else{b.dataset.ok=1;b.textContent='Pulsa otra vez para eliminarla con su historial'}};
+}
+$('#nuevaEmp').addEventListener('click',async()=>{
+  const {data,error}=await sb.from('campana_empresas').insert({nombre:'Nueva empresa',fuente:'Alta manual',comercial:ME}).select().single();
+  if(error){toast('No se pudo crear');return}E.set(data.id,data);renderAll();openFicha(data.id)});
+
+/* ---------- agenda ---------- */
+$('#acom').addEventListener('input',renderAgenda);$('#arango').addEventListener('input',renderAgenda);
+function renderAgenda(){
+  const com=$('#acom').value,rg=$('#arango').value,h=hoy();
+  let lim=null;if(rg!=='all'){const d=new Date();d.setDate(d.getDate()+ +rg);lim=d.toISOString().slice(0,10)}
+  const list=[...E.values()].filter(r=>r.proximo_fecha&&!['Cliente','No interesado'].includes(r.estado)&&(!com||String(r.comercial||'').toLowerCase()===com.toLowerCase())&&(!lim||r.proximo_fecha<=lim)).sort((a,b)=>a.proximo_fecha.localeCompare(b.proximo_fecha));
+  $('#agendaList').innerHTML=list.length?`<table class="stack"><thead><tr><th>Fecha</th><th>Empresa</th><th>Próximo paso</th><th>Estado</th><th>Teléfono</th><th>Comercial</th></tr></thead><tbody>${list.map(r=>`<tr data-id="${esc(r.id)}"><td class="${r.proximo_fecha<h?'late':''}">${fmtF(r.proximo_fecha)}${r.proximo_fecha<h?' · vencido':r.proximo_fecha===h?' · hoy':''}</td><td><b>${esc(r.nombre)}</b></td><td>${esc(r.proximo_paso||'')}</td><td><span class="pill ${estCls(r.estado)}">${esc(r.estado)}</span></td><td>${esc(r.contacto_tel||r.telefono||'')}</td><td>${esc(nomCom(r.comercial))}</td></tr>`).join('')}</tbody></table>`:'<div class="card muted">No hay seguimientos en este periodo.</div>';
+}
+$('#agendaList').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)openFicha(tr.dataset.id)});
+
+/* ---------- CSV ---------- */
+function parseCSV(t){t=t.replace(/^﻿/,'');const first=t.split(/\r?\n/)[0];const sep=[';','\t',','].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+  const rows=[];let row=[],cur='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;else if(c===sep){row.push(cur);cur=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}else cur+=c}
+  if(cur||row.length){row.push(cur);rows.push(row)}
+  const head=(rows.shift()||[]).map(h=>h.trim());return rows.filter(r=>r.some(v=>v.trim())).map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]||'').trim()])))}
+const csvCell=v=>{v=String(v??'');return /[";\n\r]/.test(v)||/^[=+\-@]/.test(v)?'"'+(/^[=+\-@]/.test(v)?"'":'')+v.replace(/"/g,'""')+'"':v};
+function download(name,rows){const txt='﻿'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const readFile=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsText(f,'utf-8')});
+const col=(row,re)=>{const k=Object.keys(row).find(h=>re.test(norm(h)));return k?row[k]:''};
+
+/* ---------- email ---------- */
+function segmento(){const f={isla:$('#xisla').value,sub:$('#xsub').value,est:$('#xest').value};
+  return [...E.values()].filter(r=>r.consentimiento&&r.contacto_email&&!(r.email_stats||{}).baja&&!(r.email_stats||{}).rebote&&match(r,f))}
+['#xisla','#xsub','#xest'].forEach(s=>$(s).addEventListener('input',()=>{$('#xinfo').textContent=segmento().length+' contactos cumplen los filtros.'}));
+$('#xexport').addEventListener('click',()=>{const s=segmento();if(!s.length){$('#xinfo').textContent='No hay contactos con consentimiento y email en este filtro.';return}
+  download('contactos-'+hoy()+'.csv',[['email','nombre','empresa','cargo','isla','municipio','subsector','comercial'],...s.map(r=>[r.contacto_email,r.contacto_nombre,r.nombre,r.contacto_cargo,r.isla,r.municipio,r.subsector,nomCom(r.comercial)])]);
+  $('#xinfo').textContent=s.length+' contactos exportados. Cuando hagas el envío, pulsa «Registrar envío».'});
+$('#xregistrar').addEventListener('click',async()=>{const s=segmento(),nom=$('#xnombre').value.trim()||('Envío '+fmtF(hoy()));if(!s.length){$('#xinfo').textContent='No hay contactos en este filtro.';return}
+  const b=$('#xregistrar');if(!b.dataset.ok){b.dataset.ok=1;b.textContent=`Confirmar: registrar «${nom}» en ${s.length} fichas`;return}
+  delete b.dataset.ok;b.textContent='Registrar envío en las fichas';$('#xinfo').textContent='Registrando…';
+  const rows=s.map(r=>({empresa_id:r.id,fecha:hoy(),canal:'Email',resultado:'Enviado',nota:nom,autor:ME}));
+  for(let i=0;i<rows.length;i+=200){const {data}=await sb.from('campana_interacciones').insert(rows.slice(i,i+200)).select();(data||[]).forEach(d=>I.push(d))}
+  for(const r of s){const es={...(r.email_stats||{})};es.enviados=(es.enviados||0)+1;es.ultimo=nom;const p={email_stats:es,ultimo_contacto:hoy()};if(r.estado==='Pendiente')p.estado='Contactado';Object.assign(r,p);await sb.from('campana_empresas').update(p).eq('id',r.id)}
+  const env=[...(CFG.envios||[]),{nombre:nom,fecha:hoy(),n:s.length,por:ME}];await setCfg('envios',env);
+  $('#xinfo').textContent=`«${nom}» registrado en ${s.length} fichas.`;renderAll()});
+$('#rfile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#rinfo').textContent='Leyendo…';
+  const rows=parseCSV(await readFile(f));const byMail=new Map([...E.values()].filter(r=>r.contacto_email).map(r=>[r.contacto_email.toLowerCase(),r]));
+  const yes=v=>{v=norm(v);return v&&!['0','no','false','falso','-'].includes(v)};
+  let n=0,sin=0;for(const row of rows){const em=(col(row,/e-?mail|correo/)||'').toLowerCase();const r=byMail.get(em);if(!r){sin++;continue}
+    const es={...(r.email_stats||{})};const op=col(row,/abiert|apertur|open/),cl=col(row,/clic|click/),rb=col(row,/rebot|bounce/),bj=col(row,/baja|unsub|desuscr/);
+    if(op)es.aperturas=Math.max(es.aperturas||0,isNaN(+op)?(yes(op)?1:0):+op);if(cl)es.clics=Math.max(es.clics||0,isNaN(+cl)?(yes(cl)?1:0):+cl);
+    if(yes(rb))es.rebote=true;if(yes(bj)){es.baja=true}
+    const p={email_stats:es};if(es.baja)p.consentimiento=false;Object.assign(r,p);await sb.from('campana_empresas').update(p).eq('id',r.id);n++}
+  $('#rinfo').textContent=`${n} contactos actualizados · ${sin} filas sin empresa con ese email.`;e.target.value='';renderAll()});
+$('#formLink').addEventListener('change',e=>setCfg('formulario',e.target.value.trim()));
+$('#ffile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#finfo').textContent='Leyendo…';
+  const rows=parseCSV(await readFile(f));const all=[...E.values()];let n=0;const nuevas=[];
+  for(const row of rows){const em=(col(row,/e-?mail|correo/)||'').toLowerCase(),emp=col(row,/empresa|compan|razon/);
+    let r=all.find(x=>em&&String(x.contacto_email||'').toLowerCase()===em)||all.find(x=>emp&&norm(x.nombre).replace(/\b(s\.?l\.?u?|s\.?a\.?|sociedad limitada|sociedad anonima)\b/g,'').trim()===norm(emp).replace(/\b(s\.?l\.?u?|s\.?a\.?|sociedad limitada|sociedad anonima)\b/g,'').trim());
+    const fecha=col(row,/marca temporal|timestamp|fecha|date|submitted/);
+    if(!r){const {data}=await sb.from('campana_empresas').insert({nombre:emp||em||'Respuesta de formulario',fuente:'Formulario web',contacto_email:em||null,contacto_nombre:col(row,/nombre|name/)||null,contacto_tel:col(row,/telef|phone|movil/)||null,consentimiento:true,consentimiento_fecha:hoy(),consentimiento_via:'Formulario'}).select().single();if(!data)continue;r=data;E.set(r.id,r);nuevas.push(r.nombre)}
+    const p={formulario:{fecha,campos:row}};if(['Pendiente','Contactado'].includes(r.estado)||!r.estado)p.estado='Interesado';
+    if(em&&!r.contacto_email)p.contacto_email=em;if(!r.consentimiento){p.consentimiento=true;p.consentimiento_fecha=hoy();p.consentimiento_via='Formulario'}
+    Object.assign(r,p);await sb.from('campana_empresas').update(p).eq('id',r.id);
+    const {data:it}=await sb.from('campana_interacciones').insert({empresa_id:r.id,fecha:hoy(),canal:'Formulario',resultado:'Interesado',nota:'Respuesta al formulario web',autor:ME}).select().single();if(it)I.push(it);n++}
+  $('#finfo').textContent=`${n} respuestas guardadas${nuevas.length?` · ${nuevas.length} empresas nuevas creadas`:''}.`;e.target.value='';fillFilters();renderAll()});
+function tplLoad(){const k=$('#tplSel').value,t=(CFG.plantillas||{})[k]||TPL_DEF[k];$('#tplAsunto').value=t.asunto;$('#tplCuerpo').value=t.cuerpo}
+$('#tplSel').addEventListener('input',tplLoad);
+$('#tplGuardar').addEventListener('click',()=>{const p={...(CFG.plantillas||{})};p[$('#tplSel').value]={asunto:$('#tplAsunto').value,cuerpo:$('#tplCuerpo').value};setCfg('plantillas',p)});
+$('#tplCopiar').addEventListener('click',async()=>{try{await navigator.clipboard.writeText('Asunto: '+$('#tplAsunto').value+'\n\n'+$('#tplCuerpo').value.replaceAll('{formulario}',CFG.formulario||'{formulario}'));$('#tplInfo').textContent='Copiada.'}catch{$('#tplInfo').textContent='No se pudo copiar: selecciona el texto a mano.'}});
+function renderEmail(){if(document.activeElement!==$('#formLink'))$('#formLink').value=CFG.formulario||'';
+  if(!$('#tplAsunto').value)tplLoad();
+  $('#xinfo').textContent||($('#xinfo').textContent=segmento().length+' contactos con consentimiento y email.');
+  const env=(CFG.envios||[]).slice().reverse();
+  const tot=[...E.values()].reduce((a,r)=>{const s=r.email_stats||{};if(s.enviados){a.e++;if(s.aperturas)a.o++;if(s.clics)a.c++;if(s.rebote)a.r++;if(s.baja)a.b++}return a},{e:0,o:0,c:0,r:0,b:0});
+  $('#enviosList').innerHTML=(tot.e?`<p>Contactos que han recibido algún email: <b>${tot.e}</b> · abrieron ${pct(tot.o,tot.e)} · clic ${pct(tot.c,tot.e)} · rebotes ${tot.r} · bajas ${tot.b}</p>`:'')+(env.length?`<table class="tbl"><thead><tr><th>Envío</th><th>Fecha</th><th>Contactos</th><th>Registrado por</th></tr></thead><tbody>${env.map(v=>`<tr><td>${esc(v.nombre)}</td><td>${fmtF(v.fecha)}</td><td>${esc(v.n)}</td><td>${esc(nomCom(v.por))}</td></tr>`).join('')}</tbody></table>`:'<span class="muted">Todavía no hay envíos registrados.</span>')}
+
+/* ---------- resultados ---------- */
+function bars(rows,fmt=v=>v,acc){const mx=Math.max(1,...rows.map(r=>r[1]));return `<div class="bars">${rows.map(([l,v,extra])=>`<div class="br"><span>${esc(l)}</span><div class="t"><i class="${acc?'a':''}" style="width:${(v/mx*100).toFixed(1)}%"></i></div><span>${esc(fmt(v))}${extra?` <span class="muted small">${esc(extra)}</span>`:''}</span></div>`).join('')}</div>`}
+function porGrupo(key){const g={};for(const r of E.values()){const k=r[key]||'Sin dato';g[k]=g[k]||{n:0,c:0,o:0,cl:0,v:0};const x=g[k];x.n++;if(r.estado!=='Pendiente')x.c++;if(ABIERTOS.includes(r.estado))x.o++;if(r.estado==='Cliente')x.cl++;if(ABIERTOS.includes(r.estado))x.v+=+r.valor||0}
+  return Object.entries(g).sort((a,b)=>b[1].n-a[1].n)}
+function tablaGrupo(key,titulo){const g=porGrupo(key);return `<div class="card" style="grid-column:1/-1"><h2>${titulo}</h2><div style="overflow-x:auto"><table class="tbl"><thead><tr><th></th><th>Empresas</th><th>Contactadas</th><th>Oportunidades</th><th>Clientes</th><th>Conversión</th><th>Pipeline</th></tr></thead><tbody>${g.map(([k,x])=>`<tr><td>${esc(k)}</td><td>${x.n}</td><td>${x.c} <span class="muted small">${pct(x.c,x.n)}</span></td><td>${x.o}</td><td>${x.cl}</td><td><b>${pct(x.cl+x.o,x.c)}</b></td><td>${eur(x.v)}</td></tr>`).join('')}</tbody></table></div><p class="note">Conversión: oportunidades y clientes sobre empresas contactadas.</p></div>`}
+function renderRes(){
+  const all=[...E.values()],n=all.length;
+  const alcanz=e=>all.filter(r=>ESTADOS.indexOf(r.estado)>=ESTADOS.indexOf(e)&&r.estado!=='No interesado').length;
+  const funnel=[['Empresas',n],...EMBUDO.map(e=>[e,alcanz(e)])];
+  const pipe=all.filter(r=>ABIERTOS.includes(r.estado)).reduce((s,r)=>s+(+r.valor||0),0),ganado=all.filter(r=>r.estado==='Cliente').reduce((s,r)=>s+(+r.valor||0),0);
+  const byEst=ABIERTOS.map(e=>[e,all.filter(r=>r.estado===e).reduce((s,r)=>s+(+r.valor||0),0),all.filter(r=>r.estado===e).length+' emp.']);
+  const coms=[...MIEMBROS.map(m=>m.email),''];const porCom=coms.map(c=>{const mine=all.filter(r=>String(r.comercial||'').toLowerCase()===c.toLowerCase());const it=I.filter(x=>String(x.autor||'').toLowerCase()===c.toLowerCase()&&x.canal!=='Email');
+    return {c,nom:c?nomCom(c):'Sin asignar',emp:mine.length,llam:it.filter(x=>x.canal==='Llamada').length,cont:it.length,demo:mine.filter(r=>['Demo agendada','Propuesta enviada','Cliente'].includes(r.estado)).length,cli:mine.filter(r=>r.estado==='Cliente').length,pipe:mine.filter(r=>ABIERTOS.includes(r.estado)).reduce((s,r)=>s+(+r.valor||0),0)}}).filter(x=>x.c||x.emp);
+  const sem=[];const d0=new Date();d0.setDate(d0.getDate()-d0.getDay()+1-7*7);
+  for(let w=0;w<8;w++){const a=new Date(d0);a.setDate(a.getDate()+7*w);const b=new Date(a);b.setDate(b.getDate()+7);const A=a.toISOString().slice(0,10),B=b.toISOString().slice(0,10);sem.push(['Semana '+fmtF(A).slice(0,5),I.filter(x=>x.canal!=='Email'&&x.fecha>=A&&x.fecha<B).length])}
+  const em=all.reduce((a,r)=>{const s=r.email_stats||{};if(s.enviados){a.e++;if(s.aperturas)a.o++;if(s.clics)a.c++;if(s.baja)a.b++;if(s.rebote)a.r++}return a},{e:0,o:0,c:0,b:0,r:0});
+  $('#resGrid').innerHTML=`
+  <div class="card"><h2>Embudo de conversión</h2>${bars(funnel,v=>v+' · '+pct(v,n))}<p class="note">Cada fase cuenta las empresas que han llegado al menos hasta ella. «No interesado»: ${all.filter(r=>r.estado==='No interesado').length}.</p></div>
+  <div class="card"><h2>Valor del pipeline</h2><div class="row"><div><div class="big">${eur(pipe)}</div><div class="muted small">oportunidades abiertas</div></div><div><div class="big" style="color:var(--ok)">${eur(ganado)}</div><div class="muted small">ganado (clientes)</div></div></div>${bars(byEst,eur,true)}<p class="note">Suma del «valor estimado» de cada ficha.</p></div>
+  <div class="card" style="grid-column:1/-1"><h2>Por comercial</h2><div style="overflow-x:auto"><table class="tbl"><thead><tr><th></th><th>Empresas asignadas</th><th>Llamadas</th><th>Contactos totales</th><th>Demos o más</th><th>Clientes</th><th>Pipeline</th></tr></thead><tbody>${porCom.map(x=>`<tr><td><b>${esc(x.nom)}</b></td><td>${x.emp}</td><td>${x.llam}</td><td>${x.cont}</td><td>${x.demo}</td><td>${x.cli}</td><td>${eur(x.pipe)}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="card"><h2>Actividad semanal</h2>${bars(sem)}<p class="note">Llamadas, visitas y demás contactos registrados (sin contar envíos de email).</p></div>
+  <div class="card"><h2>Email</h2>${em.e?bars([['Recibieron',em.e],['Abrieron',em.o],['Hicieron clic',em.c],['Rebotes',em.r],['Bajas',em.b]],v=>v+' · '+pct(v,em.e)):'<p class="muted">Todavía no hay envíos registrados.</p>'}<p class="note">Respuestas al formulario: ${all.filter(r=>r.formulario).length}.</p></div>
+  ${tablaGrupo('subsector','Por subsector')}${tablaGrupo('isla','Por isla')}`;
+}
+
+/* ---------- ajustes ---------- */
+function renderAjustes(){$('#miembros').innerHTML=MIEMBROS.map(m=>`<div><b>${esc(m.nombre)}</b> <span class="muted">${esc(m.email)}</span></div>`).join('')}
+$('#efile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#einfo').textContent='Leyendo…';const rows=parseCSV(await readFile(f));
+  const ya=new Set([...E.values()].map(r=>norm(r.nombre)));const keys=['nombre','subsector','cnae','actividad','tamano','isla','municipio','direccion','telefono','web','contacto_nombre','contacto_email'];
+  const nuevos=rows.filter(r=>r.nombre&&!ya.has(norm(r.nombre))).map(r=>{const o={fuente:'Importación CSV'};keys.forEach(k=>{if(r[k])o[k]=r[k]});return o});
+  for(let i=0;i<nuevos.length;i+=200){const {data}=await sb.from('campana_empresas').insert(nuevos.slice(i,i+200)).select();(data||[]).forEach(d=>E.set(d.id,d))}
+  $('#einfo').textContent=`${nuevos.length} empresas añadidas · ${rows.length-nuevos.length} ya existían o no tenían nombre.`;e.target.value='';fillFilters();renderAll()});
+$('#expAll').addEventListener('click',()=>{const cols=['nombre','estado','subsector','cnae','tamano','isla','municipio','direccion','telefono','web','comercial','valor','contacto_nombre','contacto_cargo','contacto_tel','contacto_email','consentimiento','proximo_paso','proximo_fecha','ultimo_contacto','notas'];
+  download('empresas-'+hoy()+'.csv',[cols,...[...E.values()].map(r=>cols.map(k=>k==='comercial'?nomCom(r[k]):r[k]))]);
+  setTimeout(()=>download('historial-'+hoy()+'.csv',[['fecha','empresa','canal','resultado','nota','autor'],...I.map(x=>[x.fecha,(E.get(x.empresa_id)||{}).nombre,x.canal,x.resultado,x.nota,nomCom(x.autor)])]),600)});
+
+/* ---------- vistas ---------- */
+const VISTAS=['empresas','agenda','email','resultados','ajustes'];
+function cur(){const h=location.hash.slice(1);return VISTAS.includes(h)?h:'empresas'}
+function route(){const v=cur();document.querySelectorAll('.view').forEach(s=>s.classList.toggle('hide',s.id!=='v-'+v));document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));renderAll()}
+window.addEventListener('hashchange',route);
+function renderAll(live){renderKpis();const v=cur();
+  if(v==='empresas')renderEmp();else if(v==='agenda')renderAgenda();else if(v==='email')renderEmail();else if(v==='resultados')renderRes();else renderAjustes();
+  if(OPEN&&!live)renderFicha();
+  else if(OPEN&&live&&!$('#panel').contains(document.activeElement))renderFicha()}
+start().catch(err=>{console.error(err);document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo conectar con la base de datos. Comprueba la conexión y recarga.</p>')});
+}
+</script>
+</body>
+</html>
