@@ -41,8 +41,8 @@ a{color:var(--acc2)}
   <form id="loginForm">
     <h1>Campaña ERP</h1>
     <p class="muted" style="margin:0">Distribución y comercio · provincia de Las Palmas</p>
-    <label>Email<input id="lEmail" type="email" autocomplete="username" required></label>
-    <label>Contraseña<input id="lPass" type="password" autocomplete="current-password" required></label>
+    <label>Email<input id="lEmail" name="email" type="email" autocomplete="username" required></label>
+    <label>Contraseña<input id="lPass" name="password" type="password" autocomplete="current-password" required></label>
     <button type="submit">Entrar</button>
     <button type="button" class="sec" id="lReset">He olvidado la contraseña</button>
     <div id="loginMsg" class="small muted"></div>
@@ -200,7 +200,7 @@ tbody tr:hover{background:light-dark(#f1f9fc,#103a4c)}
 {
 const SB_URL='https://zhgwdzqskrfwuavogetq.supabase.co';
 const SB_KEY='sb_publishable_eO_2M7exSjwj6_x--r1ZIQ_I0FqSrrs';
-const sb=supabase.createClient(SB_URL,SB_KEY);
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'campana-erp-auth'}});
 
 const ESTADOS=['Pendiente','Contactado','Interesado','Demo agendada','Propuesta enviada','Cliente','No interesado'];
 const EMBUDO=['Contactado','Interesado','Demo agendada','Propuesta enviada','Cliente'];
@@ -230,7 +230,9 @@ function opts(arr,sel,first){return (first?`<option value="">${esc(first)}</opti
 /* ---------- login ---------- */
 async function start(){
   const {data:{session}}=await sb.auth.getSession();
-  if(!session){$('#login').classList.remove('hide');$('#app').classList.add('hide');return}
+  if(!session){
+    try{if(window.PasswordCredential&&!start.tried){start.tried=1;const c=await navigator.credentials.get({password:true,mediation:'optional'});if(c&&c.password){const {error}=await sb.auth.signInWithPassword({email:c.id,password:c.password});if(!error)return start()}}}catch{}
+    $('#login').classList.remove('hide');$('#app').classList.add('hide');return}
   const email=session.user.email;
   const {data:mm,error}=await sb.from('campana_miembros').select('*');
   if(error||!mm||!mm.some(m=>m.email.toLowerCase()===email.toLowerCase())){
@@ -243,10 +245,11 @@ async function start(){
 $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();$('#loginMsg').textContent='Entrando…';
   const {error}=await sb.auth.signInWithPassword({email:$('#lEmail').value.trim(),password:$('#lPass').value});
   if(error){$('#loginMsg').textContent='No se pudo entrar: revisa el email y la contraseña.';return}
+  try{if(window.PasswordCredential)await navigator.credentials.store(new PasswordCredential({id:$('#lEmail').value.trim(),password:$('#lPass').value,name:$('#lEmail').value.trim()}))}catch{}
   $('#loginMsg').textContent='';start()});
 $('#lReset').addEventListener('click',async()=>{const em=$('#lEmail').value.trim();if(!em){$('#loginMsg').textContent='Escribe tu email arriba.';return}
   await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});$('#loginMsg').textContent='Si el email existe, te llegará un enlace para cambiar la contraseña.'});
-$('#logout').addEventListener('click',async()=>{await sb.auth.signOut();location.hash='';location.reload()});
+$('#logout').addEventListener('click',async()=>{await sb.auth.signOut({scope:'local'});location.hash='';location.reload()});
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')showNewPass()});
 function showNewPass(){$('#login').classList.remove('hide');$('#loginForm').innerHTML='<h1>Nueva contraseña</h1><label>Contraseña nueva<input id="np" type="password" minlength="8" required autocomplete="new-password"></label><button type="submit">Guardar</button><div id="loginMsg" class="small muted"></div>';
   $('#loginForm').onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.updateUser({password:$('#np').value});$('#loginMsg').textContent=error?'No se pudo guardar.':'Guardada. Recargando…';if(!error)setTimeout(()=>location.reload(),900)}}
