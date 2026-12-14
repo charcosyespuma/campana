@@ -329,6 +329,13 @@ function renderFicha(){
   $('#panel').innerHTML=`
   <div class="row" style="align-items:start"><div style="flex:5"><h2>${esc(r.nombre)}</h2><div class="muted small">${esc([r.subsector,r.actividad,r.tamano&&('empresa '+r.tamano)].filter(Boolean).join(' · '))}</div></div><button class="sec" id="cerrar" style="flex:0 0 auto">Cerrar</button></div>
   <div class="row small">${r.telefono?`<span>Tel. <b>${esc(r.telefono)}</b></span>`:''}${/^https:\/\//.test(web)||web.startsWith('https://')?`<a href="${esc(web)}" target="_blank" rel="noopener">${esc(r.web)}</a>`:''}<a href="https://www.google.com/search?q=${encodeURIComponent(r.nombre+' '+(r.municipio||'Canarias'))}" target="_blank" rel="noopener">Buscar en Google</a></div>
+  <div class="card"><h3>Datos de la empresa</h3><div class="fg">
+    ${fld('telefono','Teléfono','tel')}
+    <label>Isla<select data-k="isla">${opts(ISLAS,r.isla||'','—')}</select></label>
+    ${fld('municipio','Municipio')}${fld('web','Web')}${fld('direccion','Dirección')}${fld('nombre','Nombre')}${fld('subsector','Subsector')}
+  </div><label class="small muted" style="display:grid;gap:3px">Notas<textarea data-k="notas">${esc(r.notas||'')}</textarea></label>
+  <div class="row"><button class="sec" id="guardarDatos" style="flex:0 0 auto">Guardar datos</button><span class="small muted">Los cambios se guardan solos al salir de cada casilla.</span></div>
+  <p class="note">Fuente: ${esc(r.fuente||'—')}${r.cnae?' · CNAE '+esc(r.cnae):''}</p></div>
   <div class="card"><div class="fg">
     <label>Estado<select data-k="estado">${opts(ESTADOS,r.estado)}</select></label>
     <label>Comercial<select data-k="comercial">${opts(MIEMBROS.map(m=>[m.email,m.nombre]),r.comercial||'','Sin asignar')}</select></label>
@@ -341,11 +348,11 @@ function renderFicha(){
   </div>
   <label class="chk"><input type="checkbox" data-k="consentimiento" ${r.consentimiento?'checked':''}> Acepta recibir información por email${r.consentimiento_fecha?` <span class="small muted">(${fmtF(r.consentimiento_fecha)}${r.consentimiento_via?', '+esc(r.consentimiento_via):''})</span>`:''}</label>
   </div>
-  <div class="card"><h3>Registrar contacto</h3>
-    <div class="fg"><label>Fecha<input id="iFecha" type="date" value="${hoy()}"></label><label>Canal<select id="iCanal">${opts(CANALES,'Llamada')}</select></label><label>Resultado<select id="iRes">${opts(RESULTADOS,'Hablado')}</select></label></div>
+  <div class="card"><h3>Registrar una llamada o contacto</h3><p class="note">Solo cuando hayas llamado, escrito o visitado. Elige el resultado para activar el botón.</p>
+    <div class="fg"><label>Fecha<input id="iFecha" type="date" value="${hoy()}"></label><label>Canal<select id="iCanal">${opts(CANALES,'Llamada')}</select></label><label>Resultado<select id="iRes">${opts(RESULTADOS,'','Elige el resultado…')}</select></label></div>
     <label class="small muted" style="display:grid;gap:3px">Nota<textarea id="iNota" placeholder="Qué se habló, objeciones, quién decide…"></textarea></label>
-    <button id="iAdd">Guardar contacto</button>
-    <div class="hist">${hist.map(h=>`<div><b>${fmtF(h.fecha)} · ${esc(h.canal)}</b>${h.resultado?' · '+esc(h.resultado):''} <span class="muted small">${esc(nomCom(h.autor))}</span>${h.nota?`<div>${esc(h.nota)}</div>`:''}</div>`).join('')||'<div class="muted">Sin contactos todavía.</div>'}</div>
+    <button id="iAdd" disabled style="opacity:.5">Registrar este contacto</button>
+    <div class="hist">${hist.map(h=>`<div><b>${fmtF(h.fecha)} · ${esc(h.canal)}</b>${h.resultado?' · '+esc(h.resultado):''} <span class="muted small">${esc(nomCom(h.autor))}</span>${h.nota?`<div>${esc(h.nota)}</div>`:''}<button class="sec small" data-del="${esc(h.id)}" style="min-height:30px;padding:2px 10px;margin-top:6px">Borrar</button></div>`).join('')||'<div class="muted">Sin contactos todavía.</div>'}</div>
   </div>
   <div class="card"><h3>Cuestionario de cualificación</h3><div class="fg">
     ${[['software','Programa que usan ahora'],['usuarios','Nº de usuarios'],['almacenes','Nº de almacenes'],['referencias','Nº aprox. de referencias'],['presupuesto','Presupuesto'],['plazo','Plazo de decisión'],['decisor','Quién decide']].map(([k,l])=>`<label>${l}<input data-q="${k}" value="${esc(q[k]||'')}"></label>`).join('')}
@@ -355,13 +362,7 @@ function renderFicha(){
     <div class="small">${es.enviados?`Envíos: <b>${es.enviados}</b> · aperturas: <b>${es.aperturas||0}</b> · clics: <b>${es.clics||0}</b>${es.rebote?' · <span class="late">rebotado</span>':''}${es.baja?' · <span class="late">se dio de baja</span>':''}${es.ultimo?` · último: ${esc(es.ultimo)}`:''}`:'<span class="muted">Sin envíos registrados.</span>'}</div>
     ${r.formulario?`<div class="small"><b>Respuesta al formulario${r.formulario.fecha?' ('+esc(r.formulario.fecha)+')':''}</b>${Object.entries(r.formulario.campos||{}).map(([k,v])=>`<div><span class="muted">${esc(k)}:</span> ${esc(v)}</div>`).join('')}</div>`:''}
   </div>
-  <div class="card"><h3>Datos de la empresa</h3><div class="fg">
-    ${fld('nombre','Nombre')}${fld('telefono','Teléfono','tel')}${fld('web','Web')}
-    <label>Isla<select data-k="isla">${opts(ISLAS,r.isla||'','—')}</select></label>
-    ${fld('municipio','Municipio')}${fld('direccion','Dirección')}${fld('subsector','Subsector')}
-  </div><label class="small muted" style="display:grid;gap:3px">Notas<textarea data-k="notas">${esc(r.notas||'')}</textarea></label>
-  <p class="note">Fuente: ${esc(r.fuente||'—')}${r.cnae?' · CNAE '+esc(r.cnae):''}</p>
-  <button class="sec" id="borrar">Eliminar empresa</button></div>`;
+  <div class="card"><p class="note">Eliminar la empresa borra también su historial.</p><button class="sec" id="borrar">Eliminar empresa</button></div>`;
   $('#cerrar').onclick=closeFicha;
   $('#panel').querySelectorAll('[data-k]').forEach(el=>el.addEventListener('change',()=>{
     const k=el.dataset.k;let v=el.type==='checkbox'?el.checked:el.value;
@@ -370,7 +371,16 @@ function renderFicha(){
     if(k==='consentimiento'){patch.consentimiento_fecha=v?hoy():null;patch.consentimiento_via=v?'Llamada':null}
     upd(OPEN,patch)}));
   $('#panel').querySelectorAll('[data-q]').forEach(el=>el.addEventListener('change',()=>{const q2={...(E.get(OPEN).cualif||{})};q2[el.dataset.q]=el.value;upd(OPEN,{cualif:q2})}));
-  $('#iAdd').onclick=async()=>{
+  $('#iRes').onchange=()=>{const ok=!!$('#iRes').value;$('#iAdd').disabled=!ok;$('#iAdd').style.opacity=ok?1:.5};
+  $('#guardarDatos').onclick=()=>{const a=document.activeElement;if(a&&a.blur)a.blur();toast('Datos guardados')};
+  $('#panel').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Pulsa otra vez para borrarlo';return}
+    const id=b.dataset.del;const {error}=await sb.from('campana_interacciones').delete().eq('id',id);if(error){toast('No se pudo borrar');return}
+    I=I.filter(x=>x.id!==id);const r3=E.get(OPEN),rest=I.filter(x=>x.empresa_id===OPEN);
+    const patch={ultimo_contacto:rest.length?rest.map(x=>x.fecha).sort().pop():null};
+    if(!rest.length&&r3.estado==='Contactado')patch.estado='Pendiente';
+    await upd(OPEN,patch);renderFicha()});
+  $('#iAdd').onclick=async()=>{if(!$('#iRes').value)return;
     const res=$('#iRes').value,row={empresa_id:OPEN,fecha:$('#iFecha').value||hoy(),canal:$('#iCanal').value,resultado:res,nota:$('#iNota').value.trim()||null,autor:ME};
     const {data,error}=await sb.from('campana_interacciones').insert(row).select().single();
     if(error){toast('No se pudo guardar');return}
