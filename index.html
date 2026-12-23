@@ -671,7 +671,7 @@ const ctrActivos=(e,c)=>(CTRM.get(dk(e,c))||[]).filter(x=>x.activo);
 /* ofertas: las que llevan el código en la Referencia interna (u observaciones) + las confirmadas a mano */
 function codRe(c){return new RegExp('(^|[^a-z0-9])'+reEsc(norm(c))+'($|[^a-z0-9])')}
 function ofertasDe(camp){const re=camp.codigo?codRe(camp.codigo):null;const dec=new Map(CO.filter(x=>x.campana_id===camp.id).map(x=>[x.oferta_id,x.decision]));
-  return OFS.filter(o=>{const d=dec.get(o.id);if(d==='no')return false;if(d==='si')return true;return !!(re&&re.test(norm((o.referencia||'')+' '+(o.observaciones||''))))})
+  const em=campEmp(camp);return OFS.filter(o=>{if(o.empresa!==em)return false;const d=dec.get(o.id);if(d==='no')return false;if(d==='si')return true;return !!(re&&re.test(norm((o.referencia||'')+' '+(o.observaciones||''))))})
     .map(o=>({...o,_origen:dec.get(o.id)==='si'?'A mano':'Código en EXIT'}))}
 const acept=o=>!!o.pedido||o.status_oferta==='A';
 function estOf(o){if(acept(o))return ['ok','Aceptada'+(o.pedido?' (pedido '+o.pedido+')':'')];if(o.activa===false)return ['no','Desactivada'];return ['ab','Pendiente']}
@@ -679,10 +679,15 @@ function periodo(p){const m=/^(\d+)\s*([mad])$/i.exec(String(p||'').trim());if(!
   if(u==='m')return n===1?'mensual':n===3?'trimestral':n===6?'semestral':n===12?'anual':'cada '+n+' meses';if(u==='a')return n===1?'anual':'cada '+n+' años';return 'cada '+n+' días'}
 function anual(x){if(x.importe_anual)return +x.importe_anual;const m=/^(\d+)\s*([ma])$/i.exec(String(x.periodicidad||'').trim());if(!m||!x.base_imponible)return 0;return m[2].toLowerCase()==='m'?x.base_imponible*12/+m[1]:x.base_imponible/+m[1]}
 const numOf=o=>(o.tipo==='potencial'?'Potencial ':'')+[o.serie,o.numero].filter(Boolean).join('/')+' · '+o.ejercicio;
+const deEmp=c=>c.empresa==null||c.empresa===CEMP;          // campañas de la empresa elegida
+const campEmp=c=>c.empresa??CEMP;
+const nomEmp=e=>{const x=CE.find(y=>y.empresa===e);return x?(x.nombre||'Empresa '+e):'Empresa '+e};
+function selEmpresa(id){return CE.length>1?`<select id="${id}" aria-label="Empresa" style="flex:2 1 240px">${CE.map(e=>`<option value="${esc(e.empresa)}"${e.empresa===CEMP?' selected':''}>${esc(e.empresa)} · ${esc(e.nombre||'Empresa '+e.empresa)}</option>`).join('')}</select>`:''}
+async function cambiarEmpresa(v){CEMP=+v;try{localStorage.setItem('crm-empresa',CEMP)}catch{};CAMP=null;$('#cEmp').value=String(CEMP);await loadClientes()}
 function porRevisar(c,ligadas){ligadas=ligadas||new Set(ofertasDe(c).map(o=>o.id));const dec=new Set(CO.filter(x=>x.campana_id===c.id).map(x=>x.oferta_id));
   const dests=new Set(CD.filter(d=>d.campana_id===c.id&&d.tipo==='cliente').map(d=>d.ref));const ini=c.fecha_inicio||String(c.created_at||'').slice(0,10),fin=c.fecha_fin||hoy();
-  return OFS.filter(o=>!ligadas.has(o.id)&&!dec.has(o.id)&&o.tipo==='cliente'&&dests.has(dk(o.empresa,o.codigo_cliente))&&o.fecha&&o.fecha>=ini&&o.fecha<=fin).sort((a,b)=>b.fecha.localeCompare(a.fecha))}
-function marcaNav(){const n=CAMPS.filter(c=>c.estado!=='Cerrada').reduce((a,c)=>a+porRevisar(c).length,0);const a=document.querySelector('#nav a[href="#campanas"]');if(a)a.innerHTML='Campañas'+(n?` <span class="badge" title="Ofertas por revisar">${n}</span>`:'')}
+  return OFS.filter(o=>o.empresa===campEmp(c)&&!ligadas.has(o.id)&&!dec.has(o.id)&&o.tipo==='cliente'&&dests.has(dk(o.empresa,o.codigo_cliente))&&o.fecha&&o.fecha>=ini&&o.fecha<=fin).sort((a,b)=>b.fecha.localeCompare(a.fecha))}
+function marcaNav(){const n=CAMPS.filter(c=>deEmp(c)&&c.estado!=='Cerrada').reduce((a,c)=>a+porRevisar(c).length,0);const a=document.querySelector('#nav a[href="#campanas"]');if(a)a.innerHTML='Campañas'+(n?` <span class="badge" title="Ofertas por revisar">${n}</span>`:'')}
 function statsCamp(c){const d=CD.filter(x=>x.campana_id===c.id),of=ofertasDe(c),ac=of.filter(acept);
   return {d,of,ac,rev:porRevisar(c,new Set(of.map(o=>o.id))),n:d.length,cont:d.filter(x=>!['Pendiente'].includes(x.estado)).length,gan:d.filter(x=>x.estado==='Ganado').length,imp:sumF(of,'base_imponible'),impAc:sumF(ac,'base_imponible')}}
 function sugCodigo(){const y=String(new Date().getFullYear()).slice(2);let n=1;while(CAMPS.some(c=>c.codigo===`C${y}-${String(n).padStart(2,'0')}`))n++;return `C${y}-${String(n).padStart(2,'0')}`}
@@ -691,14 +696,14 @@ const ESTC={'Preparación':'e-Pendiente','Activa':'e-Interesado','Cerrada':'e-Cl
 function renderCampanas(live){
   try{marcaNav()}catch{};const box=$('#campBox');if(live&&box.contains(document.activeElement))return;
   if(!CAMP_OK){box.innerHTML='<div class="card"><h2>Campañas</h2><p class="note">Falta ejecutar <b>supabase-campanas.sql</b> en Supabase (está en la carpeta crm-sync). Después recarga la página.</p></div>';return}
-  const c=CAMPS.find(x=>x.id===CAMP);if(c)return renderCamp(c);
-  const list=[...CAMPS].sort((a,b)=>String(b.fecha_inicio||b.created_at).localeCompare(String(a.fecha_inicio||a.created_at)));
-  box.innerHTML=`<div class="bar"><div style="flex:3 1 300px"><h2>Campañas</h2><p class="note">Cada campaña tiene su lista de destinatarios (clientes de EXIT o prospectos) y sus ofertas. Pulsa una para verla.</p></div><button class="acc" id="campNueva" style="flex:0 0 auto">+ Nueva campaña</button></div>
+  const c=CAMPS.find(x=>x.id===CAMP&&deEmp(x));if(c)return renderCamp(c);
+  const list=CAMPS.filter(deEmp).sort((a,b)=>String(b.fecha_inicio||b.created_at).localeCompare(String(a.fecha_inicio||a.created_at)));
+  box.innerHTML=`<div class="bar"><div style="flex:3 1 300px"><h2>Campañas${CE.length<2&&CEMP!=null?' · '+esc(nomEmp(CEMP)):''}</h2><p class="note">Crea una campaña y, dentro de ella, añade sus clientes y sus ofertas. Pulsa una campaña para verla.</p></div>${selEmpresa('campEmp')}<button class="acc" id="campNueva" style="flex:0 0 auto">+ Nueva campaña</button></div>
   <div style="overflow-x:auto"><table class="stack"><thead><tr><th>Campaña</th><th>Estado</th><th class="c-hide">Fechas</th><th>Destinatarios</th><th class="c-hide">Contactados</th><th>Ofertas</th><th>Por revisar</th><th>Ofertado</th><th>Aceptado</th><th class="c-hide">Conversión</th></tr></thead><tbody>${list.map(c=>{const s=statsCamp(c);
-    return `<tr data-camp="${esc(c.id)}"><td><b>${esc(c.nombre)}</b><div class="small muted">${esc(c.codigo)} · ${esc({clientes:'Clientes EXIT',prospectos:'Prospectos',mixta:'Clientes y prospectos'}[c.destino]||c.destino)}</div></td><td><span class="pill ${ESTC[c.estado]||''}">${esc(c.estado)}</span></td><td class="c-hide">${fmtF(c.fecha_inicio)}${c.fecha_fin?' – '+fmtF(c.fecha_fin):''}</td><td>${s.n}</td><td class="c-hide">${s.cont} <span class="muted small">${pct(s.cont,s.n)}</span></td><td>${s.of.length}</td><td>${s.rev.length?`<span class="badge">${s.rev.length}</span>`:'<span class="muted">—</span>'}</td><td>${eur(s.imp)}</td><td>${s.ac.length} · ${eur(s.impAc)}</td><td class="c-hide">${pct(s.ac.length,s.of.length)}</td></tr>`}).join('')||'<tr><td colspan="10" class="muted">Todavía no hay campañas. Crea la primera con «+ Nueva campaña».</td></tr>'}</tbody></table></div>
-  ${OFS.length||CTR.length?'':'<p class="note" style="margin-top:10px">Aún no han llegado ofertas ni contratos de EXIT: se cargarán con la próxima sincronización del servidor.</p>'}${listaOfertas()}`;
-  enlazarListaOfertas();
-  $('#campNueva').onclick=async()=>{const {data,error}=await sb.from('campanas').insert({codigo:sugCodigo(),nombre:'Nueva campaña',estado:'Preparación',destino:'clientes',fecha_inicio:hoy(),autor:ME}).select().single();
+    return `<tr data-camp="${esc(c.id)}"><td><b>${esc(c.nombre)}</b><div class="small muted">${esc(c.codigo)} · ${esc({clientes:'Clientes EXIT',prospectos:'Prospectos',mixta:'Clientes y prospectos'}[c.destino]||c.destino)}</div></td><td><span class="pill ${ESTC[c.estado]||''}">${esc(c.estado)}</span></td><td class="c-hide">${fmtF(c.fecha_inicio)}${c.fecha_fin?' – '+fmtF(c.fecha_fin):''}</td><td>${s.n}</td><td class="c-hide">${s.cont} <span class="muted small">${pct(s.cont,s.n)}</span></td><td>${s.of.length}</td><td>${s.rev.length?`<span class="badge">${s.rev.length}</span>`:'<span class="muted">—</span>'}</td><td>${eur(s.imp)}</td><td>${s.ac.length} · ${eur(s.impAc)}</td><td class="c-hide">${pct(s.ac.length,s.of.length)}</td></tr>`}).join('')||'<tr><td colspan="10" class="muted">Esta empresa todavía no tiene campañas. Crea la primera con «+ Nueva campaña».</td></tr>'}</tbody></table></div>
+  ${OFS.length||CTR.length?'':'<p class="note" style="margin-top:10px">Aún no han llegado ofertas ni contratos de EXIT: se cargarán con la próxima sincronización del servidor.</p>'}`;
+  const se=$('#campEmp');if(se)se.onchange=()=>cambiarEmpresa(se.value);
+  $('#campNueva').onclick=async()=>{const {data,error}=await sb.from('campanas').insert({empresa:CEMP,codigo:sugCodigo(),nombre:'Nueva campaña',estado:'Preparación',destino:'clientes',fecha_inicio:hoy(),autor:ME}).select().single();
     if(error){toast('No se pudo crear');console.error(error);return}CAMPS.push(data);CAMP=data.id;CTAB='anadir';renderCampanas()};
   box.querySelectorAll('tr[data-camp]').forEach(tr=>tr.onclick=()=>{CAMP=tr.dataset.camp;CTAB='destinos';renderCampanas();window.scrollTo(0,0)});
 }
@@ -709,7 +714,7 @@ function renderCamp(c){
   const s=statsCamp(c);const box=$('#campBox');
   const f=(k,l,t='text',x='')=>`<label>${esc(l)}<input data-cf="${k}" type="${t}" value="${esc(c[k]??'')}" ${x}></label>`;
   const obj=c.objetivo_ofertas?` <span class="muted small">de ${c.objetivo_ofertas}</span>`:'',objI=c.objetivo_importe?` <span class="muted small">de ${eur(c.objetivo_importe)}</span>`:'';
-  box.innerHTML=`<div class="row" style="margin-bottom:12px"><button class="sec" id="campVolver" style="flex:0 0 auto">← Campañas</button><h2 style="flex:5 1 260px;font-size:26px">${esc(c.nombre)}</h2><span class="pill ${ESTC[c.estado]||''}" style="flex:0 0 auto">${esc(c.estado)}</span></div>
+  box.innerHTML=`<div class="row" style="margin-bottom:12px"><button class="sec" id="campVolver" style="flex:0 0 auto">← Campañas</button><div style="flex:5 1 260px"><h2 style="font-size:26px">${esc(c.nombre)}</h2><div class="small muted">${esc(campEmp(c))} · ${esc(nomEmp(campEmp(c)))}</div></div><span class="pill ${ESTC[c.estado]||''}" style="flex:0 0 auto">${esc(c.estado)}</span></div>
   <details class="card" id="campDet" style="margin-bottom:14px"${CDET===c.id||c.nombre==='Nueva campaña'?' open':''}><summary style="cursor:pointer;font-weight:600">Datos de la campaña · código <b>${esc(c.codigo)}</b></summary><div class="fg">
     ${f('nombre','Nombre')}${f('codigo','Código','text','maxlength="20"')}
     <label>Estado<select data-cf="estado">${opts(['Preparación','Activa','Cerrada'],c.estado)}</select></label>
@@ -801,10 +806,9 @@ function filtrarProspectos(f,c){const ya=new Set(CD.filter(x=>x.campana_id===c.i
 function tabAnadir(c){const el=$('#campTab');const F=(c.filtros||{});const fc=F.clientes||{},fp=F.prospectos||{};
   const verC=c.destino!=='prospectos',verP=c.destino!=='clientes';
   if(verC&&!ALLC){el.innerHTML='<p class="muted">Cargando clientes de EXIT…</p>';loadAllClientes().then(()=>{if(CAMP===c.id&&CTAB==='anadir')renderCampanas()});return}
-  const uq=f=>[...new Set((ALLC||[]).map(f).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'es'));
+  const uq=f=>[...new Set((ALLC||[]).filter(x=>x.empresa===campEmp(c)).map(f).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'es'));
   const chk=(id,l,on)=>`<label class="chk"><input type="checkbox" id="${id}"${on?' checked':''}> ${esc(l)}</label>`;
-  el.innerHTML=(verC?`<div class="card" style="margin-bottom:14px"><h3>Clientes de EXIT</h3><div class="fg">
-      <label>Empresa del grupo<select id="aEmp">${opts(CE.map(e=>[String(e.empresa),e.empresa+' · '+(e.nombre||'Empresa '+e.empresa)]),fc.emp||'','Todas')}</select></label>
+  el.innerHTML=(verC?`<div class="card" style="margin-bottom:14px"><h3>Clientes de ${esc(nomEmp(campEmp(c)))}</h3><div class="fg">
       <label>Contratos<select id="aCtr">${opts([['activo','Con contrato activo'],['vence','Con contrato que vence pronto'],['sin','Sin contrato activo'],['baja','Tuvieron contrato (de baja)'],['nunca','Nunca han tenido contrato']],fc.ctr||'','Cualquiera')}</select></label>
       <label id="aDiasL"${fc.ctr==='vence'?'':' class="hide"'}>Vence en los próximos (días)<input id="aDias" type="number" min="1" value="${esc(fc.dias||60)}"></label>
       <label>Contrato que incluya (artículo o tipo)<input id="aCtxt" value="${esc(fc.ctxt||'')}" placeholder="p. ej. mantenimiento"></label>
@@ -822,7 +826,7 @@ function tabAnadir(c){const el=$('#campTab');const F=(c.filtros||{});const fc=F.
       <label>Buscar<input id="pQ" value="${esc(fp.q||'')}"></label></div>
       <div class="row" style="gap:16px">${chk('pCons','Solo con consentimiento y email',fp.cons)}${chk('pTel','Solo con teléfono',fp.tel)}</div>
       <div id="pRes"></div></div>`:'');
-  const leeC=()=>({emp:$('#aEmp').value,ctr:$('#aCtr').value,dias:$('#aDias').value,ctxt:$('#aCtxt').value.trim(),compras:$('#aCom').value,min:$('#aMin').value,com:$('#aComi').value,zona:$('#aZona').value,q:$('#aQ').value.trim(),desact:$('#aDesact').checked,conEmail:$('#aConEmail').checked,aptos:$('#aAptos').checked});
+  const leeC=()=>({emp:String(campEmp(c)),ctr:$('#aCtr').value,dias:$('#aDias').value,ctxt:$('#aCtxt').value.trim(),compras:$('#aCom').value,min:$('#aMin').value,com:$('#aComi').value,zona:$('#aZona').value,q:$('#aQ').value.trim(),desact:$('#aDesact').checked,conEmail:$('#aConEmail').checked,aptos:$('#aAptos').checked});
   const leeP=()=>({isla:$('#pIsla').value,sub:$('#pSub').value,est:$('#pEst').value,q:$('#pQ').value.trim(),cons:$('#pCons').checked,tel:$('#pTel').checked});
   const vista=(lista,cols)=>`<div style="overflow-x:auto;max-height:340px;overflow-y:auto"><table><thead><tr>${cols.map(x=>`<th>${x[0]}</th>`).join('')}</tr></thead><tbody>${lista.slice(0,100).map(x=>`<tr style="cursor:default">${cols.map(k=>`<td>${k[1](x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${lista.length>100?`<p class="note">Se muestran 100 de ${lista.length}.</p>`:''}`;
   const pintaC=()=>{if(!verC)return;const f=leeC();$('#aDiasL').classList.toggle('hide',f.ctr!=='vence');const {res,yaN}=filtrarClientes(f,c);
@@ -833,7 +837,7 @@ function tabAnadir(c){const el=$('#campTab');const F=(c.filtros||{});const fc=F.
     $('#pRes').innerHTML=`<div class="row"><b style="flex:3 1 260px">${res.length} prospectos cumplen los filtros${yaN?` <span class="muted small">(${yaN} más ya están en la campaña)</span>`:''}</b><button class="acc" id="pAdd" style="flex:0 0 auto"${res.length?'':' disabled'}>Añadir ${res.length} a la campaña</button></div>`
       +(res.length?vista(res,[['Empresa',x=>`<b>${esc(x.nombre)}</b><div class="small muted">${esc([x.isla,x.municipio].filter(Boolean).join(' · '))}</div>`],['Subsector',x=>esc(x.subsector||'')],['Estado',x=>`<span class="pill ${estCls(x.estado)}">${esc(x.estado)}</span>`],['Teléfono',x=>esc(x.telefono||'')]]):'');
     $('#pAdd').onclick=()=>anadir(c,'prospecto',res.map(x=>({ref:x.id,nombre:x.nombre})),{prospectos:f})};
-  if(verC){el.querySelectorAll('#aEmp,#aCtr,#aDias,#aCtxt,#aCom,#aMin,#aComi,#aZona,#aQ,#aDesact,#aConEmail,#aAptos').forEach(x=>x.addEventListener('input',pintaC));pintaC()}
+  if(verC){el.querySelectorAll('#aCtr,#aDias,#aCtxt,#aCom,#aMin,#aComi,#aZona,#aQ,#aDesact,#aConEmail,#aAptos').forEach(x=>x.addEventListener('input',pintaC));pintaC()}
   if(verP){el.querySelectorAll('#pIsla,#pSub,#pEst,#pQ,#pCons,#pTel').forEach(x=>x.addEventListener('input',pintaP));pintaP()}
 }
 async function anadir(c,tipo,items,filtros){if(!items.length)return;
@@ -857,12 +861,12 @@ function tabOfertas(c,s){const el=$('#campTab');
   const rev=`<div class="card${prop.length?' aviso':''}" style="margin-bottom:14px"><h3>¿Son de la campaña?${prop.length?` <span class="badge">${prop.length}</span>`:''}</h3><p class="note">Ofertas hechas a destinatarios de la campaña entre ${fmtF(ini)} y ${fmtF(fin)}. Solo cuentan las que marquéis con «Sí».</p>
       ${prop.length?tablaOfertas(prop,o=>`<button class="small" data-osi="${esc(o.id)}" style="min-height:32px;padding:2px 10px">Sí</button> <button class="sec small" data-ono="${esc(o.id)}" style="min-height:32px;padding:2px 10px">No</button>`):'<p class="muted">Nada pendiente de revisar.</p>'}</div>`;
   el.innerHTML=rev+`<div class="card" style="margin-bottom:14px"><h3>Ofertas de la campaña</h3>${s.of.length?tablaOfertas([...s.of].sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))),o=>`<button class="sec small" data-ono="${esc(o.id)}" style="min-height:32px;padding:2px 10px">Quitar</button>`):`<p class="note">Ninguna todavía. Confírmalas arriba o búscalas abajo.</p>`}</div>
-    <div class="card" style="margin-bottom:14px"><h3>Añadir otra oferta</h3><input id="oq" placeholder="Número de oferta o cliente"><div id="oRes"></div></div>
+    <div class="card" style="margin-bottom:14px"><h3>Añadir una oferta</h3><input id="oq" placeholder="Busca por número de oferta, cliente o artículo"><div id="oRes"></div></div>
     ${desc.length?`<details class="card"><summary style="cursor:pointer">Descartadas para esta campaña (${desc.length})</summary>${tablaOfertas(desc,o=>`<button class="sec small" data-oolv="${esc(o.id)}" style="min-height:32px;padding:2px 10px">Volver a revisar</button>`)}</details>`:''}`;
   const enlaza=root=>{root.querySelectorAll('[data-osi]').forEach(b=>b.onclick=()=>decidir(c,b.dataset.osi,'si'));root.querySelectorAll('[data-ono]').forEach(b=>b.onclick=()=>decidir(c,b.dataset.ono,'no'));root.querySelectorAll('[data-oolv]').forEach(b=>b.onclick=()=>olvidar(c,b.dataset.oolv))};
   enlaza(el);
   $('#oq').addEventListener('input',()=>{const q=norm($('#oq').value.trim());if(q.length<2){$('#oRes').innerHTML='';return}
-    const r=OFS.filter(o=>!ligadas.has(o.id)&&norm(numOf(o)+' '+o.numero+' '+(o.razon_social||'')+' '+o.codigo_cliente).includes(q)).slice(0,20);
+    const r=OFS.filter(o=>o.empresa===campEmp(c)&&!ligadas.has(o.id)&&norm(numOf(o)+' '+o.numero+' '+(o.razon_social||'')+' '+o.codigo_cliente+' '+(o.descripcion||'')).includes(q)).slice(0,20);
     $('#oRes').innerHTML=r.length?tablaOfertas(r,o=>`<button class="small" data-osi="${esc(o.id)}" style="min-height:32px;padding:2px 10px">Añadir</button>`):'<p class="muted">No encuentro ofertas con eso.</p>';enlaza($('#oRes'))});
 }
 
@@ -887,7 +891,7 @@ function tabAnalisis(c,s){const el=$('#campTab');
 /* en la ficha del cliente: contratos, ofertas y campañas */
 function fichaClienteExtra(emp,cod){const ctr=CTRM.get(dk(emp,cod))||[];const ofs=OFS.filter(o=>o.tipo==='cliente'&&o.empresa===emp&&o.codigo_cliente===cod).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
   const camps=CD.filter(d=>d.tipo==='cliente'&&d.ref===dk(emp,cod)).map(d=>({d,c:CAMPS.find(x=>x.id===d.campana_id)})).filter(x=>x.c);
-  const libres=CAMPS.filter(c=>c.estado!=='Cerrada'&&c.destino!=='prospectos'&&!camps.some(x=>x.c.id===c.id));
+  const libres=CAMPS.filter(c=>campEmp(c)===emp&&c.estado!=='Cerrada'&&c.destino!=='prospectos'&&!camps.some(x=>x.c.id===c.id));
   const enCamp=o=>CAMPS.filter(c=>ofertasDe(c).some(x=>x.id===o.id)).map(c=>c.codigo);
   return `<div class="card"><h3>Contratos en EXIT</h3>${ctr.length?ctr.map(x=>`<div class="hist"><div><b>${esc(x.tipo||'Contrato')} ${esc([x.serie,x.numero].filter(Boolean).join('/'))}</b> <span class="tag ${x.activo?'t-ok':'t-baja'}">${x.activo?'Activo':'De baja'+(x.fecha_baja?' desde '+fmtF(x.fecha_baja):'')}</span>
       <div class="small">${esc(x.descripcion||'')}</div><div class="small muted">${[x.fecha?'desde '+fmtF(x.fecha):'',anual(x)?eur(anual(x))+' al año':'',periodo(x.periodicidad),x.proximo_vencimiento&&x.activo?'próximo vencimiento '+fmtF(x.proximo_vencimiento):''].filter(Boolean).map(esc).join(' · ')}</div></div></div>`).join(''):'<p class="note">Sin contratos.</p>'}</div>
@@ -904,7 +908,7 @@ let OPENO=null,opage=0;
 const campsDeOferta=o=>CAMPS.filter(c=>ofertasDe(c).some(x=>x.id===o.id));
 function openOferta(id){OPEN=null;OPENC=null;OPENO=id;renderOferta();$('#drawer').classList.remove('hide')}
 function renderOferta(){const o=OFS.find(x=>x.id===OPENO);if(!o){closeFicha();return}const [k,t]=estOf(o);const cs=campsDeOferta(o);
-  const libres=CAMPS.filter(c=>c.estado!=='Cerrada'&&!cs.some(x=>x.id===c.id));const lin=o.lineas||[];
+  const libres=CAMPS.filter(c=>campEmp(c)===o.empresa&&c.estado!=='Cerrada'&&!cs.some(x=>x.id===c.id));const lin=o.lineas||[];
   $('#panel').innerHTML=`<div class="row" style="align-items:start"><div style="flex:5"><h2>Oferta ${esc(numOf(o))}</h2><div class="muted small">${fmtF(o.fecha)} · empresa ${esc(o.empresa)}${o.version?' · versión '+esc(o.version):''}${o.usuario?' · hecha por '+esc(o.usuario):''}</div></div><button class="sec" id="cerrar" style="flex:0 0 auto">Cerrar</button></div>
   <div><span class="tag t-${k}">${esc(t)}</span></div>
   <div class="card"><div class="ckpis" style="margin:0"><div><b>${eur2(o.base_imponible)}</b><span>base imponible</span></div><div><b>${eur2(o.total)}</b><span>total</span></div><div><b>${lin.length}</b><span>líneas</span></div></div>
@@ -920,17 +924,6 @@ function renderOferta(){const o=OFS.find(x=>x.id===OPENO);if(!o){closeFicha();re
   $('#panel').querySelectorAll('[data-oquita]').forEach(b=>b.onclick=async()=>{await decidir(CAMPS.find(c=>c.id===b.dataset.oquita),o.id,'no');renderOferta()});
 }
 document.addEventListener('click',e=>{const r=e.target.closest('[data-of]');if(!r||e.target.closest('button,select,a,input'))return;openOferta(r.dataset.of)});
-function listaOfertas(){if(!OFS.length)return '';
-  return `<div class="card" style="margin-top:18px"><h2>Ofertas de EXIT</h2><div class="bar" style="margin:0"><input class="grow" id="olq" placeholder="Buscar número, cliente o artículo"><select id="olEst">${opts([['Pendiente','Pendientes'],['Aceptada','Aceptadas'],['Desactivada','Desactivadas']],'','Todos los estados')}</select><select id="olCamp">${opts([['-','Sin campaña'],...CAMPS.map(c=>[c.id,c.nombre+' ('+c.codigo+')'])],'','Con y sin campaña')}</select></div>
-    <div class="small muted" id="olCount"></div><div id="olTabla"></div><div class="pager"><button class="sec" id="olPrev">Anterior</button><span id="olInfo" class="small"></span><button class="sec" id="olNext">Siguiente</button></div></div>`}
-function pintaListaOfertas(){if(!$('#olTabla'))return;const q=norm($('#olq').value),fe=$('#olEst').value,fc=$('#olCamp').value;
-  const camp=new Map();for(const c of CAMPS)for(const o of ofertasDe(c)){if(!camp.has(o.id))camp.set(o.id,[]);camp.get(o.id).push(c)}
-  const l=OFS.filter(o=>(!fe||estOf(o)[1].startsWith(fe))&&(!fc||(fc==='-'?!camp.has(o.id):(camp.get(o.id)||[]).some(c=>c.id===fc)))&&(!q||norm(numOf(o)+' '+o.numero+' '+(o.razon_social||'')+' '+o.codigo_cliente+' '+(o.descripcion||'')).includes(q))).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
-  const pages=Math.max(1,Math.ceil(l.length/PER));opage=Math.min(opage,pages-1);
-  $('#olCount').textContent=l.length+' ofertas · '+eur(sumF(l,'base_imponible'));$('#olInfo').textContent=`Página ${opage+1} de ${pages}`;
-  $('#olTabla').innerHTML=l.length?tablaOfertas(l.slice(opage*PER,opage*PER+PER).map(o=>({...o,_origen:(camp.get(o.id)||[]).map(c=>c.codigo).join(', ')})),()=>''):'<p class="muted">Ninguna oferta con estos filtros.</p>'}
-function enlazarListaOfertas(){if(!$('#olTabla'))return;['#olq','#olEst','#olCamp'].forEach(x=>$(x).addEventListener('input',()=>{opage=0;pintaListaOfertas()}));
-  $('#olPrev').onclick=()=>{if(opage>0){opage--;pintaListaOfertas()}};$('#olNext').onclick=()=>{opage++;pintaListaOfertas()};pintaListaOfertas()}
 
 /* ---------- vistas ---------- */
 const VISTAS=['clientes','campanas','empresas','agenda','email','resultados','ajustes'];
