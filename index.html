@@ -360,8 +360,8 @@ function renderKpis(){
 
 /* ---------- ficha ---------- */
 let OPEN=null;
-function openFicha(id){OPENO=null;OPEND=null;OPENDOC=null;OPENC=null;OPEN=id;renderFicha();$('#drawer').classList.remove('hide')}
-function closeFicha(){OPEN=null;OPENC=null;OPENO=null;OPEND=null;OBACK=null;OPENDOC=null;$('#drawer').classList.add('hide')}
+function openFicha(id){$('#panel').classList.remove('ancho');OPENO=null;OPEND=null;OPENDOC=null;OPENC=null;OPEN=id;renderFicha();$('#drawer').classList.remove('hide')}
+function closeFicha(){$('#panel').classList.remove('ancho');OPEN=null;OPENC=null;OPENO=null;OPEND=null;OBACK=null;OPENDOC=null;$('#drawer').classList.add('hide')}
 $('#drawer').addEventListener('click',e=>{if(e.target.id==='drawer')closeFicha()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(OPEN||OPENC))closeFicha()});
 function fld(k,label,type='text',extra=''){const r=E.get(OPEN);return `<label>${esc(label)}<input data-k="${k}" type="${type}" value="${esc(r[k]??'')}" ${extra}></label>`}
@@ -612,7 +612,7 @@ function renderClientes(){
 $('#tCli').addEventListener('click',e=>{const tr=e.target.closest('tr[data-ck]');if(tr)openCliente(CEMP,tr.dataset.ck)});
 
 let OPENC=null,CN=[],FTAB='resumen';
-async function openCliente(emp,cod){OPENO=null;OPEND=null;OPENDOC=null;FTAB='resumen';if(DOCCLI!==dk(emp,cod)){DOCSEL=null;DOCCLI=dk(emp,cod)}OPENC={emp,cod};cargarDocs(emp,cod);OPEN=null;CN=[];renderCliente();$('#drawer').classList.remove('hide');
+async function openCliente(emp,cod){OPENO=null;OPEND=null;OPENDOC=null;$('#panel').classList.add('ancho');FTAB='resumen';if(DOCCLI!==dk(emp,cod)){DOCSEL=null;DOCCLI=dk(emp,cod)}OPENC={emp,cod};cargarDocs(emp,cod);OPEN=null;CN=[];renderCliente();$('#drawer').classList.remove('hide');
   const {data}=await sb.from('crm_notas').select('*').eq('empresa',emp).eq('codigo',cod).order('fecha',{ascending:false});CN=data||[];if(OPENC&&OPENC.cod===cod)renderCliente()}
 async function guardarSeg(patch){const {emp,cod}=OPENC;const c=CC.find(x=>x.codigo===cod)||{};const s={...(CS.get(ck(emp,cod))||{}),...patch,empresa:emp,codigo:cod,nombre:c.razon_social||c.nombre||null};
   delete s.updated_at;CS.set(ck(emp,cod),s);const {error}=await sb.from('crm_seguimiento').upsert(s,{onConflict:'empresa,codigo'});toast(error?'No se pudo guardar':'Guardado');renderClientes()}
@@ -626,13 +626,13 @@ function renderCliente(){
   <div class="row" style="align-items:start"><div style="flex:5"><h2>${esc(c.razon_social||c.nombre||c.codigo)}</h2><div class="muted small">Cliente ${esc(c.codigo)} · empresa ${esc(emp)}${c.cif?' · CIF '+esc(c.cif):''}${c.fecha_alta?' · alta '+fmtF(c.fecha_alta):''}</div></div><button class="sec" id="cerrar" style="flex:0 0 auto">Cerrar</button></div>
   <div>${avisos(c).map(([k,t])=>`<span class="tag t-${k}">${esc(t)}</span>`).join('')}</div>
   <div class="subtabs ftabs" role="tablist">${[['resumen','Resumen'],['seguimiento','Seguimiento'],['actividad','Llamadas y visitas'+(CN.length?' ('+CN.length+')':'')],['contratos','Contratos y ofertas'],['campanas','Campañas'],['datos','Datos']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${FTAB===k}" data-ftab="${k}">${esc(l)}</button>`).join('')}</div>
-  <div class="card" data-ft="resumen"><div class="ckpis" style="margin:0"><div><b>${eur2(c.ventas_anio)}</b><span>este año · ${esc(c.facturas_anio)} facturas</span></div><div><b>${eur2(c.ventas_mismo_periodo_anterior)}</b><span>mismo periodo año anterior <span class="${c.ventas_anio>=c.ventas_mismo_periodo_anterior?'up':'down'}">${esc(variacion(c.ventas_anio,c.ventas_mismo_periodo_anterior))}</span></span></div><div><b>${eur2(c.ventas_anio_anterior)}</b><span>todo el año anterior</span></div><div><b class="${c.vencido>0?'down':''}">${eur2(c.pendiente_cobro)}</b><span>pendiente de cobro${c.vencido>0?` · ${eur2(c.vencido)} vencido`:''}</span></div></div>
+  <div class="fres" data-ft="resumen"><div class="card" data-ft="resumen"><div class="ckpis kcomp" style="margin:0"><div><b>${eur2(c.ventas_anio)}</b><span>este año · ${esc(c.facturas_anio)} facturas</span></div><div><b>${eur2(c.ventas_mismo_periodo_anterior)}</b><span>mismo periodo año anterior <span class="${c.ventas_anio>=c.ventas_mismo_periodo_anterior?'up':'down'}">${esc(variacion(c.ventas_anio,c.ventas_mismo_periodo_anterior))}</span></span></div><div><b>${eur2(c.ventas_anio_anterior)}</b><span>todo el año anterior</span></div><div><b class="${c.vencido>0?'down':''}">${eur2(c.pendiente_cobro)}</b><span>pendiente de cobro${c.vencido>0?` · ${eur2(c.vencido)} vencido`:''}</span></div></div>
     <div class="mchart" role="img" aria-label="Ventas por mes de ${+RANIO-1} y ${RANIO}">
       <div class="mbars">${meses.map(k=>{const v=+m[k]||0;return `<div class="${k.startsWith(curY)?'cur':''}" style="height:${(v/mx*100).toFixed(1)}%" title="${esc(nomMes(k))}: ${esc(eur2(v))}">${v?`<span>${esc(compacto(v))}</span>`:''}</div>`}).join('')}</div>
       <div class="mmeses">${meses.map(k=>`<span class="${k.endsWith('-01')?'ene':''}">${esc(MES_INI[+k.slice(5)-1])}${k.endsWith('-01')||k===meses[0]?`<b>${esc(k.slice(0,4))}</b>`:''}</span>`).join('')}</div></div>
     <p class="note" style="margin:0">Ventas por mes de ${+RANIO-1} y ${RANIO} (base imponible). Cambia el año en el resumen comercial.</p>
     <p class="note">Última compra: ${c.ultima_factura?fmtF(c.ultima_factura)+' (hace '+dias(c.ultima_factura)+' días)':'nunca'}${c.primera_factura?' · cliente desde '+fmtF(c.primera_factura):''}</p></div>
-  ${resumenCliente(c)}
+  ${resumenCliente(c)}</div>
   ${fichaClienteExtra(emp,cod)}
   <div class="card" data-ft="seguimiento"><h3>Seguimiento comercial</h3><div class="fg">
     <label>Situación<select data-s="estado">${opts(['Activo','Oportunidad abierta','En riesgo','Recuperar','Inactivo'],s.estado||'','—')}</select></label>
@@ -954,7 +954,7 @@ async function cargarDocs(emp,cod){const k=dk(emp,cod);if(k in DOCS)return;DOCS[
     if(error){DOCS[k]=null;console.warn(error);break}out=out.concat(data);if(data.length<1000){DOCS[k]=out;break}from+=1000}
   if(OPENC&&OPENC.emp===emp&&OPENC.cod===cod)renderCliente()}
 let OPENDOC=null;
-function openDoc(id,k){OPEN=null;OPENC=null;OPEND=null;OPENO=null;OPENDOC={id,k};renderDoc();$('#drawer').classList.remove('hide');$('#panel').scrollTop=0}
+function openDoc(id,k){$('#panel').classList.add('ancho');OPEN=null;OPENC=null;OPEND=null;OPENO=null;OPENDOC={id,k};renderDoc();$('#drawer').classList.remove('hide');$('#panel').scrollTop=0}
 function renderDoc(){const {id,k}=OPENDOC;const D=Array.isArray(DOCS[k])?DOCS[k]:[];const d=D.find(x=>x.id===id);if(!d){closeFicha();return}
   const [emp,cod]=k.split('|');const cl=cliDe(emp,cod)||{};const fac=d.tipo==='factura';
   const lin=d.lineas||[];const rec=fac?D.filter(x=>x.tipo==='recibo'&&x.referencia===d.numero):[];
@@ -1041,7 +1041,7 @@ function enlazarFichaExtra(emp,cod,nombre){const b=$('#fcAdd');if(!b)return;b.on
 /* ficha de una oferta y lista de todas las ofertas */
 let OPENO=null,OPEND=null,OBACK=null,opage=0;
 /* un cliente dentro de una campaña: su estado en la campaña y sus ofertas para marcar */
-function openDestino(cid,tipo,ref){OPEN=null;OPENC=null;OPENO=null;OPENDOC=null;OPEND={cid,tipo,ref};renderDestino();$('#drawer').classList.remove('hide')}
+function openDestino(cid,tipo,ref){$('#panel').classList.remove('ancho');OPEN=null;OPENC=null;OPENO=null;OPENDOC=null;OPEND={cid,tipo,ref};renderDestino();$('#drawer').classList.remove('hide')}
 function renderDestino(){const {cid,tipo,ref}=OPEND;const c=CAMPS.find(x=>x.id===cid);const d=CD.find(x=>x.campana_id===cid&&x.tipo===tipo&&x.ref===ref);if(!c||!d){closeFicha();return}
   const i=infoDest(d);const [em,co]=ref.split('|');const emp=+em;
   const ligadas=new Set(ofertasDe(c).map(o=>o.id));const dec=new Map(CO.filter(x=>x.campana_id===cid).map(x=>[x.oferta_id,x.decision]));
@@ -1068,7 +1068,7 @@ function renderDestino(){const {cid,tipo,ref}=OPEND;const c=CAMPS.find(x=>x.id==
   const fb=$('#ddFicha');if(fb)fb.onclick=()=>{OPEND=null;abrirCliente(emp,co)};
 }
 const campsDeOferta=o=>CAMPS.filter(c=>ofertasDe(c).some(x=>x.id===o.id));
-function openOferta(id){OPEN=null;OPENC=null;OPEND=null;OPENDOC=null;OPENO=id;renderOferta();$('#drawer').classList.remove('hide')}
+function openOferta(id){$('#panel').classList.remove('ancho');OPEN=null;OPENC=null;OPEND=null;OPENDOC=null;OPENO=id;renderOferta();$('#drawer').classList.remove('hide')}
 function renderOferta(){const o=OFS.find(x=>x.id===OPENO);if(!o){closeFicha();return}const [k,t]=estOf(o);const cs=campsDeOferta(o);
   const libres=CAMPS.filter(c=>campEmp(c)===o.empresa&&c.estado!=='Cerrada'&&!cs.some(x=>x.id===c.id));const lin=o.lineas||[];
   $('#panel').innerHTML=`<div class="row" style="align-items:start"><div style="flex:5"><h2>Oferta ${esc(numOf(o))}</h2><div class="muted small">${fmtF(o.fecha)} · empresa ${esc(o.empresa)}${o.version?' · versión '+esc(o.version):''}${o.usuario?' · hecha por '+esc(o.usuario):''}</div></div>${OBACK?'<button class="sec" id="oVolver" style="flex:0 0 auto">← Volver</button>':''}<button class="sec" id="cerrar" style="flex:0 0 auto">Cerrar</button></div>
@@ -1289,6 +1289,21 @@ table.resumen tbody th.dsel:hover{color:var(--acc)}
 .ftabs{margin:0;position:sticky;top:-18px;background:var(--bg);z-index:2;padding-top:4px;min-height:49px;overflow-y:hidden}
 [data-ft][hidden]{display:none!important}
 .ftabs button{padding:10px 13px}
+#panel.ancho{width:min(1280px,calc(100vw - 260px));padding-top:14px;gap:12px}
+#panel.ancho h2{font-size:22px}
+.fres{display:grid;gap:12px}
+.kcomp{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important}
+.kcomp div{padding:9px 11px!important}
+.kcomp b{font-size:19px!important}
+.kcomp span{font-size:12.5px!important;line-height:1.35}
+.fres .mbars{height:105px}
+.fres .card{padding:14px 16px;gap:8px}
+@media (min-width:1180px){
+  .fres{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);align-items:start}
+  .fres .resumen th,.fres .resumen td{padding:7px 10px}
+  .fres table.resumen{min-width:0}
+}
+@media (max-width:860px){#panel.ancho{width:100%}.kcomp{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media (prefers-reduced-motion:reduce){#side{transition:none}}
 </style>
 
