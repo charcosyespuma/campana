@@ -45,6 +45,7 @@ a{color:var(--acc2)}
     <label>Contraseña<input id="lPass" name="password" type="password" autocomplete="current-password" required></label>
     <button type="submit">Entrar</button>
     <button type="button" class="sec" id="lReset">He olvidado la contraseña</button>
+    <button type="button" class="sec" id="lNuevo">Soy nuevo: crear mi contraseña</button>
     <div id="loginMsg" class="small muted"></div>
   </form>
 </section>
@@ -214,7 +215,9 @@ details>summary{list-style-position:inside}
 
 <section id="v-ajustes" class="view">
   <div class="grid2">
-    <div class="card"><h2>Equipo</h2><div id="miembros" class="small"></div><p class="note">Para añadir a alguien: créale el usuario en Supabase (Authentication → Users → Add user) y añade su email a la tabla campana_miembros.</p></div>
+    <div class="card"><h2>Usuarios</h2><div id="miembros" class="hist"></div>
+      <form id="mAdd" class="fg" style="align-items:end"><label>Nombre<input id="mNom" required autocomplete="off"></label><label>Email<input id="mEmail" type="email" required autocomplete="off"></label><button type="submit">Añadir usuario</button></form>
+      <p class="note">Después, la persona entra en la app, pulsa <b>«Soy nuevo: crear mi contraseña»</b> con ese mismo email y confirma el correo que le llega. Solo pueden entrar los emails de esta lista.</p></div>
     <div class="card"><h2>Importar empresas (CSV)</h2><p class="note">Columnas reconocidas: nombre, subsector, cnae, actividad, tamano, isla, municipio, direccion, telefono, web, contacto_nombre, contacto_email. Se saltan las que ya existen con el mismo nombre.</p><input type="file" id="efile" accept=".csv,text/csv"><div id="einfo" class="small muted"></div></div>
     <div class="card"><h2>Exportar todo</h2><button class="sec" id="expAll">Descargar empresas e historial (CSV)</button></div>
   </div>
@@ -280,7 +283,7 @@ async function start(){
   const email=session.user.email;
   const {data:mm,error}=await sb.from('campana_miembros').select('*');
   if(error||!mm||!mm.some(m=>m.email.toLowerCase()===email.toLowerCase())){
-    $('#login').classList.remove('hide');$('#loginMsg').textContent='Tu cuenta ('+email+') no está autorizada para la campaña. Pide que te añadan a campana_miembros.';await sb.auth.signOut();return}
+    $('#login').classList.remove('hide');$('#loginMsg').textContent='Tu cuenta ('+email+') no está autorizada. Pide a un compañero que te añada en Ajustes → Usuarios.';await sb.auth.signOut();return}
   MIEMBROS=mm;ME=email;
   $('#login').classList.add('hide');$('#app').classList.remove('hide');
   $('#who').textContent=nomCom(ME);
@@ -291,6 +294,13 @@ $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();$('#login
   if(error){$('#loginMsg').textContent='No se pudo entrar: revisa el email y la contraseña.';return}
   try{if(window.PasswordCredential)await navigator.credentials.store(new PasswordCredential({id:$('#lEmail').value.trim(),password:$('#lPass').value,name:$('#lEmail').value.trim()}))}catch{}
   $('#loginMsg').textContent='';start()});
+$('#lNuevo').addEventListener('click',async()=>{const em=$('#lEmail').value.trim(),pw=$('#lPass').value;
+  if(!em||pw.length<8){$('#loginMsg').textContent='Escribe tu email y una contraseña nueva de al menos 8 caracteres, y vuelve a pulsar «Soy nuevo».';return}
+  $('#loginMsg').textContent='Creando la cuenta…';
+  const {data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});
+  if(error){$('#loginMsg').textContent=/registered|exists/i.test(error.message)?'Ese email ya tiene cuenta: entra con tu contraseña o pulsa «He olvidado la contraseña».':'No se pudo crear la cuenta: '+error.message;return}
+  if(data.session){$('#loginMsg').textContent='';start();return}
+  $('#loginMsg').textContent='Te hemos enviado un email para confirmar la cuenta. Ábrelo y después entra aquí con tu email y contraseña.'});
 $('#lReset').addEventListener('click',async()=>{const em=$('#lEmail').value.trim();if(!em){$('#loginMsg').textContent='Escribe tu email arriba.';return}
   await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});$('#loginMsg').textContent='Si el email existe, te llegará un enlace para cambiar la contraseña.'});
 $('#logout').addEventListener('click',async()=>{await sb.auth.signOut({scope:'local'});location.hash='';location.reload()});
@@ -539,7 +549,14 @@ function renderRes(){
 }
 
 /* ---------- ajustes ---------- */
-function renderAjustes(){$('#miembros').innerHTML=MIEMBROS.map(m=>`<div><b>${esc(m.nombre)}</b> <span class="muted">${esc(m.email)}</span></div>`).join('')}
+function renderAjustes(){$('#miembros').innerHTML=MIEMBROS.map(m=>`<div class="row"><div style="flex:5"><b>${esc(m.nombre)}</b> <span class="muted small">${esc(m.email)}</span></div>${m.email.toLowerCase()===ME.toLowerCase()?'<span class="muted small" style="flex:0 0 auto">tú</span>':`<button class="sec small" data-mquita="${esc(m.email)}" style="flex:0 0 auto;min-height:32px;padding:2px 10px">Quitar</button>`}</div>`).join('');
+  $('#miembros').querySelectorAll('[data-mquita]').forEach(b=>b.onclick=async()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Seguro? Pulsa otra vez';return}
+    const {error}=await sb.from('campana_miembros').delete().eq('email',b.dataset.mquita);if(error){toast('No se pudo quitar. Falta ejecutar supabase-usuarios.sql');return}
+    MIEMBROS=MIEMBROS.filter(m=>m.email!==b.dataset.mquita);toast('Usuario quitado');renderAjustes()})}
+$('#mAdd').addEventListener('submit',async e=>{e.preventDefault();const email=$('#mEmail').value.trim().toLowerCase(),nombre=$('#mNom').value.trim();if(!email||!nombre)return;
+  if(MIEMBROS.some(m=>m.email.toLowerCase()===email)){toast('Ese email ya está en la lista');return}
+  const {error}=await sb.from('campana_miembros').insert({email,nombre});if(error){toast('No se pudo añadir. Falta ejecutar supabase-usuarios.sql');console.error(error);return}
+  MIEMBROS.push({email,nombre});$('#mNom').value='';$('#mEmail').value='';toast('Usuario añadido');renderAjustes()});
 $('#efile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('#einfo').textContent='Leyendo…';const rows=parseCSV(await readFile(f));
   const ya=new Set([...E.values()].map(r=>norm(r.nombre)));const keys=['nombre','subsector','cnae','actividad','tamano','isla','municipio','direccion','telefono','web','contacto_nombre','contacto_email'];
   const nuevos=rows.filter(r=>r.nombre&&!ya.has(norm(r.nombre))).map(r=>{const o={fuente:'Importación CSV'};keys.forEach(k=>{if(r[k])o[k]=r[k]});return o});
