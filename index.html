@@ -69,7 +69,7 @@ main{max-width:1240px;margin:auto;padding:18px 16px 60px}
   <div class="top"><h1>Campaña ERP</h1><span class="who" id="who"></span><button id="logout">Salir</button></div>
   <div class="kpis" id="kpis"></div>
   <nav id="nav">
-    <a href="#empresas">Empresas</a><a href="#agenda">Agenda</a><a href="#email">Email y formulario</a><a href="#resultados">Resultados</a><a href="#ajustes">Ajustes</a>
+    <a href="#clientes">Clientes EXIT</a><a href="#empresas">Prospectos</a><a href="#agenda">Agenda</a><a href="#email">Email y formulario</a><a href="#resultados">Resultados</a><a href="#ajustes">Ajustes</a>
   </nav>
 </header>
 <main>
@@ -105,6 +105,34 @@ tbody tr:hover{background:light-dark(#f1f9fc,#103a4c)}
   <div class="small muted" id="fcount" style="margin-bottom:8px"></div>
   <div style="overflow-x:auto"><table class="stack"><thead><tr><th>Empresa</th><th>Estado</th><th class="c-hide">Subsector</th><th>Isla · municipio</th><th class="c-hide">Tamaño</th><th>Próximo paso</th><th class="c-hide">Comercial</th></tr></thead><tbody id="tEmp"></tbody></table></div>
   <div class="pager"><button class="sec" id="pPrev">Anterior</button><span id="pInfo" class="small"></span><button class="sec" id="pNext">Siguiente</button></div>
+</section>
+
+<style>
+.ckpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.ckpis div{background:var(--card);border-radius:12px;padding:12px 14px}
+.ckpis b{display:block;font:600 24px/1.15 "Space Grotesk",sans-serif}
+.ckpis span{font-size:13px;color:var(--mute)}
+.up{color:var(--ok)}.down{color:var(--acc)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;margin:2px 4px 0 0}
+.t-sin{background:light-dark(#ffe1cf,#5c3414)}.t-baja{background:light-dark(#ffd6e3,#6b1f38)}.t-venc{background:light-dark(#ffd6e3,#6b1f38)}
+.mbars{display:flex;align-items:flex-end;gap:3px;height:110px;padding-top:6px}
+.mbars div{flex:1;background:var(--acc2);border-radius:3px 3px 0 0;min-height:2px;position:relative}
+.mbars div.cur{background:var(--acc)}
+.mlab{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+</style>
+<section id="v-clientes" class="view">
+  <div id="cAviso" class="card hide" style="margin-bottom:14px"></div>
+  <div class="bar">
+    <select id="cEmp" style="flex:2 1 220px"></select>
+    <input class="grow" id="cq" placeholder="Buscar cliente, CIF, municipio o teléfono">
+    <select id="cFil"><option value="">Todos los clientes</option><option value="activos">Compran este año</option><option value="sin">Sin compras en 60 días</option><option value="baja">Bajan respecto al año pasado</option><option value="venc">Con cobros vencidos</option><option value="seg">Con próximo paso</option></select>
+    <select id="cOrd"><option value="ventas">Más ventas este año</option><option value="ultima">Compra más reciente</option><option value="venc">Más vencido</option><option value="nombre">Nombre</option></select>
+  </div>
+  <div class="ckpis" id="cKpis"></div>
+  <div class="small muted" id="cCount" style="margin-bottom:8px"></div>
+  <div style="overflow-x:auto"><table class="stack"><thead><tr><th>Cliente</th><th>Ventas este año</th><th class="c-hide">Año anterior</th><th>Última compra</th><th>Vencido</th><th class="c-hide">Próximo paso</th></tr></thead><tbody id="tCli"></tbody></table></div>
+  <div class="pager"><button class="sec" id="cPrev">Anterior</button><span id="cInfo" class="small"></span><button class="sec" id="cNext">Siguiente</button></div>
+  <p class="note" id="cSync" style="margin-top:10px"></p>
 </section>
 
 <section id="v-agenda" class="view">
@@ -240,7 +268,7 @@ async function start(){
   MIEMBROS=mm;ME=email;
   $('#login').classList.add('hide');$('#app').classList.remove('hide');
   $('#who').textContent=nomCom(ME);
-  await loadAll();subscribe();route();
+  await loadAll();subscribe();route();loadCRM().catch(()=>{CRM_OK=false;renderAll()});
 }
 $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();$('#loginMsg').textContent='Entrando…';
   const {error}=await sb.auth.signInWithPassword({email:$('#lEmail').value.trim(),password:$('#lPass').value});
@@ -316,10 +344,10 @@ function renderKpis(){
 
 /* ---------- ficha ---------- */
 let OPEN=null;
-function openFicha(id){OPEN=id;renderFicha();$('#drawer').classList.remove('hide')}
-function closeFicha(){OPEN=null;$('#drawer').classList.add('hide')}
+function openFicha(id){OPENC=null;OPEN=id;renderFicha();$('#drawer').classList.remove('hide')}
+function closeFicha(){OPEN=null;OPENC=null;$('#drawer').classList.add('hide')}
 $('#drawer').addEventListener('click',e=>{if(e.target.id==='drawer')closeFicha()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&OPEN)closeFicha()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(OPEN||OPENC))closeFicha()});
 function fld(k,label,type='text',extra=''){const r=E.get(OPEN);return `<label>${esc(label)}<input data-k="${k}" type="${type}" value="${esc(r[k]??'')}" ${extra}></label>`}
 function renderFicha(){
   const r=E.get(OPEN);if(!r){closeFicha();return}
@@ -363,6 +391,7 @@ function renderFicha(){
     ${r.formulario?`<div class="small"><b>Respuesta al formulario${r.formulario.fecha?' ('+esc(r.formulario.fecha)+')':''}</b>${Object.entries(r.formulario.campos||{}).map(([k,v])=>`<div><span class="muted">${esc(k)}:</span> ${esc(v)}</div>`).join('')}</div>`:''}
   </div>
   <div class="card"><p class="note">Eliminar la empresa borra también su historial.</p><button class="sec" id="borrar">Eliminar empresa</button></div>`;
+  esCliente(r.nombre).then(m=>{if(!m.length||OPEN!==r.id)return;$('#panel').insertAdjacentHTML('afterbegin',`<div class="card" style="border:2px solid var(--ok)"><b>Ya es cliente en EXIT</b><div class="small">${m.map(x=>`${esc(x.razon_social)} · empresa ${esc(x.empresa)} · ventas este año ${esc(eur(x.ventas_anio))}`).join('<br>')}</div></div>`)});
   $('#cerrar').onclick=closeFicha;
   $('#panel').querySelectorAll('[data-k]').forEach(el=>el.addEventListener('change',()=>{
     const k=el.dataset.k;let v=el.type==='checkbox'?el.checked:el.value;
@@ -402,10 +431,12 @@ $('#acom').addEventListener('input',renderAgenda);$('#arango').addEventListener(
 function renderAgenda(){
   const com=$('#acom').value,rg=$('#arango').value,h=hoy();
   let lim=null;if(rg!=='all'){const d=new Date();d.setDate(d.getDate()+ +rg);lim=d.toISOString().slice(0,10)}
-  const list=[...E.values()].filter(r=>r.proximo_fecha&&!['Cliente','No interesado'].includes(r.estado)&&(!com||String(r.comercial||'').toLowerCase()===com.toLowerCase())&&(!lim||r.proximo_fecha<=lim)).sort((a,b)=>a.proximo_fecha.localeCompare(b.proximo_fecha));
+  const segs=[...CS.values()].filter(s=>s.proximo_fecha&&(!com||String(s.comercial||'').toLowerCase()===com.toLowerCase())&&(!lim||s.proximo_fecha<=lim)).map(s=>({id:'c:'+s.empresa+':'+s.codigo,nombre:(s.nombre||s.codigo)+' (cliente EXIT)',proximo_fecha:s.proximo_fecha,proximo_paso:s.proximo_paso,estado:'Cliente',contacto_tel:s.contacto_tel,comercial:s.comercial}));
+  const list=[...E.values()].filter(r=>r.proximo_fecha&&!['Cliente','No interesado'].includes(r.estado)&&(!com||String(r.comercial||'').toLowerCase()===com.toLowerCase())&&(!lim||r.proximo_fecha<=lim)).concat(segs).sort((a,b)=>a.proximo_fecha.localeCompare(b.proximo_fecha));
   $('#agendaList').innerHTML=list.length?`<table class="stack"><thead><tr><th>Fecha</th><th>Empresa</th><th>Próximo paso</th><th>Estado</th><th>Teléfono</th><th>Comercial</th></tr></thead><tbody>${list.map(r=>`<tr data-id="${esc(r.id)}"><td class="${r.proximo_fecha<h?'late':''}">${fmtF(r.proximo_fecha)}${r.proximo_fecha<h?' · vencido':r.proximo_fecha===h?' · hoy':''}</td><td><b>${esc(r.nombre)}</b></td><td>${esc(r.proximo_paso||'')}</td><td><span class="pill ${estCls(r.estado)}">${esc(r.estado)}</span></td><td>${esc(r.contacto_tel||r.telefono||'')}</td><td>${esc(nomCom(r.comercial))}</td></tr>`).join('')}</tbody></table>`:'<div class="card muted">No hay seguimientos en este periodo.</div>';
 }
-$('#agendaList').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(tr)openFicha(tr.dataset.id)});
+$('#agendaList').addEventListener('click',async e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;const id=tr.dataset.id;
+  if(id.startsWith('c:')){const [,em,co]=id.split(':');if(+em!==CEMP){CEMP=+em;$('#cEmp').value=em;await loadClientes()}openCliente(+em,co)}else openFicha(id)});
 
 /* ---------- CSV ---------- */
 function parseCSV(t){t=t.replace(/^﻿/,'');const first=t.split(/\r?\n/)[0];const sep=[';','\t',','].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
@@ -502,13 +533,112 @@ $('#expAll').addEventListener('click',()=>{const cols=['nombre','estado','subsec
   download('empresas-'+hoy()+'.csv',[cols,...[...E.values()].map(r=>cols.map(k=>k==='comercial'?nomCom(r[k]):r[k]))]);
   setTimeout(()=>download('historial-'+hoy()+'.csv',[['fecha','empresa','canal','resultado','nota','autor'],...I.map(x=>[x.fecha,(E.get(x.empresa_id)||{}).nombre,x.canal,x.resultado,x.nota,nomCom(x.autor)])]),600)});
 
+
+/* ---------- clientes EXIT (CRM) ---------- */
+let CE=[],CC=[],CS=new Map(),CEMP=null,cpage=0,CRM_OK=true;
+const ck=(e,c)=>e+'|'+c;
+const dias=f=>f?Math.floor((new Date(hoy())-new Date(f))/864e5):null;
+const eur2=n=>(+n||0).toLocaleString('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+function variacion(a,b){if(!b)return a?'nuevo':'';const v=Math.round((a-b)/Math.abs(b)*100);return (v>0?'+':'')+v+'%'}
+function avisos(c){const t=[];const d=dias(c.ultima_factura);
+  if(c.ultima_factura&&d>60)t.push(['sin','Sin compras '+d+' días']);
+  if(c.ventas_mismo_periodo_anterior>0&&c.ventas_anio<c.ventas_mismo_periodo_anterior*0.8)t.push(['baja','Baja '+variacion(c.ventas_anio,c.ventas_mismo_periodo_anterior)]);
+  if(c.vencido>0)t.push(['venc','Vencido '+eur2(c.vencido)]);return t}
+async function loadCRM(){
+  const [emp,seg]=await Promise.all([sb.from('crm_empresas').select('*').order('empresa'),sb.from('crm_seguimiento').select('*')]);
+  if(emp.error){CRM_OK=false;return}
+  CRM_OK=true;CE=emp.data||[];CS=new Map((seg.data||[]).map(s=>[ck(s.empresa,s.codigo),s]));
+  let pref=null;try{pref=localStorage.getItem('crm-empresa')}catch{}
+  CEMP=CE.some(e=>String(e.empresa)===pref)?+pref:(CE[0]||{}).empresa??null;
+  $('#cEmp').innerHTML=CE.map(e=>`<option value="${esc(e.empresa)}"${e.empresa===CEMP?' selected':''}>${esc(e.empresa)} · ${esc(e.nombre||'Empresa '+e.empresa)} (${esc(e.clientes)} clientes)</option>`).join('');
+  if(CEMP!==null)await loadClientes();
+}
+async function loadClientes(){
+  let out=[],from=0;for(;;){const {data,error}=await sb.from('crm_clientes').select('*').eq('empresa',CEMP).order('razon_social').range(from,from+999);if(error){toast('No se pudieron leer los clientes');break}out=out.concat(data);if(data.length<1000)break;from+=1000}
+  CC=out;cpage=0;renderAll();
+}
+$('#cEmp').addEventListener('input',async e=>{CEMP=+e.target.value;try{localStorage.setItem('crm-empresa',CEMP)}catch{};await loadClientes()});
+['#cq','#cFil','#cOrd'].forEach(s=>$(s).addEventListener('input',()=>{cpage=0;renderClientes()}));
+$('#cPrev').addEventListener('click',()=>{if(cpage>0){cpage--;renderClientes()}});
+$('#cNext').addEventListener('click',()=>{cpage++;renderClientes()});
+function renderClientes(){
+  const av=$('#cAviso');
+  if(!CRM_OK||!CE.length){av.classList.remove('hide');av.innerHTML='<h2>Clientes de EXIT</h2><p class="note">Todavía no hay datos de EXIT. Falta ejecutar <b>supabase-crm.sql</b> en Supabase e instalar la sincronización en el servidor (carpeta crm-sync, archivo LEEME.md).</p>';$('#tCli').innerHTML='';$('#cKpis').innerHTML='';$('#cCount').textContent='';return}
+  av.classList.add('hide');
+  const q=norm($('#cq').value),fil=$('#cFil').value,ord=$('#cOrd').value;
+  let list=CC.filter(c=>{
+    if(q&&![c.razon_social,c.nombre,c.cif,c.municipio,c.telefono,c.codigo].some(v=>norm(v).includes(q)))return false;
+    if(fil==='activos')return c.ventas_anio>0;
+    if(fil==='sin')return c.ultima_factura&&dias(c.ultima_factura)>60&&dias(c.ultima_factura)<730;
+    if(fil==='baja')return c.ventas_mismo_periodo_anterior>0&&c.ventas_anio<c.ventas_mismo_periodo_anterior*0.8;
+    if(fil==='venc')return c.vencido>0;
+    if(fil==='seg')return (CS.get(ck(c.empresa,c.codigo))||{}).proximo_fecha;
+    return true});
+  const S={ventas:(a,b)=>b.ventas_anio-a.ventas_anio,ultima:(a,b)=>String(b.ultima_factura||'').localeCompare(String(a.ultima_factura||'')),venc:(a,b)=>b.vencido-a.vencido,nombre:(a,b)=>String(a.razon_social||'').localeCompare(String(b.razon_social||''),'es')};
+  list.sort(S[ord]);
+  const tot=CC.reduce((a,c)=>{a.v+=+c.ventas_anio||0;a.p+=+c.ventas_mismo_periodo_anterior||0;a.ve+=+c.vencido||0;if(c.ventas_anio>0)a.act++;if(c.ultima_factura&&dias(c.ultima_factura)>60&&dias(c.ultima_factura)<730)a.sin++;return a},{v:0,p:0,ve:0,act:0,sin:0});
+  $('#cKpis').innerHTML=`<div><b>${eur2(tot.v)}</b><span>ventas este año <span class="${tot.v>=tot.p?'up':'down'}">${esc(variacion(tot.v,tot.p))}</span> vs mismo periodo</span></div><div><b>${tot.act}</b><span>clientes con compras este año</span></div><div><b>${tot.sin}</b><span>sin compras en 60 días</span></div><div><b class="${tot.ve>0?'down':''}">${eur2(tot.ve)}</b><span>cobros vencidos</span></div>`;
+  const pages=Math.max(1,Math.ceil(list.length/PER));cpage=Math.min(cpage,pages-1);
+  $('#cCount').textContent=list.length+' clientes';$('#cInfo').textContent=`Página ${cpage+1} de ${pages}`;
+  $('#tCli').innerHTML=list.slice(cpage*PER,cpage*PER+PER).map(c=>{const s=CS.get(ck(c.empresa,c.codigo))||{};const h=hoy();
+    return `<tr data-ck="${esc(c.codigo)}"><td><b>${esc(c.razon_social||c.nombre||c.codigo)}</b><div class="small muted">${esc([c.codigo,c.municipio,c.telefono].filter(Boolean).join(' · '))}</div>${avisos(c).map(([k,t])=>`<span class="tag t-${k}">${esc(t)}</span>`).join('')}</td><td>${eur2(c.ventas_anio)} <span class="small ${c.ventas_anio>=c.ventas_mismo_periodo_anterior?'up':'down'}">${esc(variacion(c.ventas_anio,c.ventas_mismo_periodo_anterior))}</span></td><td class="c-hide">${eur2(c.ventas_anio_anterior)}</td><td>${fmtF(c.ultima_factura)}</td><td class="${c.vencido>0?'late':''}">${c.vencido>0?eur2(c.vencido):''}</td><td class="c-hide">${s.proximo_fecha?`<span class="${s.proximo_fecha<h?'late':''}">${fmtF(s.proximo_fecha)}</span> `:''}${esc(s.proximo_paso||'')}</td></tr>`}).join('')||'<tr><td colspan="6" class="muted">Ningún cliente con estos filtros.</td></tr>';
+  const ult=CE.find(e=>e.empresa===CEMP);$('#cSync').textContent=ult?'Datos de EXIT actualizados: '+new Date(ult.sync_at).toLocaleString('es-ES'):'';
+}
+$('#tCli').addEventListener('click',e=>{const tr=e.target.closest('tr[data-ck]');if(tr)openCliente(CEMP,tr.dataset.ck)});
+
+let OPENC=null,CN=[];
+async function openCliente(emp,cod){OPENC={emp,cod};OPEN=null;CN=[];renderCliente();$('#drawer').classList.remove('hide');
+  const {data}=await sb.from('crm_notas').select('*').eq('empresa',emp).eq('codigo',cod).order('fecha',{ascending:false});CN=data||[];if(OPENC&&OPENC.cod===cod)renderCliente()}
+async function guardarSeg(patch){const {emp,cod}=OPENC;const c=CC.find(x=>x.codigo===cod)||{};const s={...(CS.get(ck(emp,cod))||{}),...patch,empresa:emp,codigo:cod,nombre:c.razon_social||c.nombre||null};
+  delete s.updated_at;CS.set(ck(emp,cod),s);const {error}=await sb.from('crm_seguimiento').upsert(s,{onConflict:'empresa,codigo'});toast(error?'No se pudo guardar':'Guardado');renderClientes()}
+function renderCliente(){
+  const {emp,cod}=OPENC;const c=CC.find(x=>x.codigo===cod);if(!c){closeFicha();return}
+  const s=CS.get(ck(emp,cod))||{};const m=c.ventas_mensuales||{};
+  const meses=[];const d=new Date();d.setDate(1);for(let i=23;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);meses.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'))}
+  const mx=Math.max(1,...meses.map(k=>+m[k]||0));const curY=String(new Date().getFullYear());
+  const f=(k,l,t='text',x='')=>`<label>${esc(l)}<input data-s="${k}" type="${t}" value="${esc(s[k]??'')}" ${x}></label>`;
+  $('#panel').innerHTML=`
+  <div class="row" style="align-items:start"><div style="flex:5"><h2>${esc(c.razon_social||c.nombre||c.codigo)}</h2><div class="muted small">Cliente ${esc(c.codigo)} · empresa ${esc(emp)}${c.cif?' · CIF '+esc(c.cif):''}${c.fecha_alta?' · alta '+fmtF(c.fecha_alta):''}</div></div><button class="sec" id="cerrar" style="flex:0 0 auto">Cerrar</button></div>
+  <div>${avisos(c).map(([k,t])=>`<span class="tag t-${k}">${esc(t)}</span>`).join('')}</div>
+  <div class="card"><div class="ckpis" style="margin:0"><div><b>${eur2(c.ventas_anio)}</b><span>este año · ${esc(c.facturas_anio)} facturas</span></div><div><b>${eur2(c.ventas_mismo_periodo_anterior)}</b><span>mismo periodo año anterior <span class="${c.ventas_anio>=c.ventas_mismo_periodo_anterior?'up':'down'}">${esc(variacion(c.ventas_anio,c.ventas_mismo_periodo_anterior))}</span></span></div><div><b>${eur2(c.ventas_anio_anterior)}</b><span>todo el año anterior</span></div><div><b class="${c.vencido>0?'down':''}">${eur2(c.pendiente_cobro)}</b><span>pendiente de cobro${c.vencido>0?` · ${eur2(c.vencido)} vencido`:''}</span></div></div>
+    <div class="mbars" aria-label="Ventas por mes, últimos 24 meses">${meses.map(k=>`<div class="${k.startsWith(curY)?'cur':''}" style="height:${((+m[k]||0)/mx*100).toFixed(1)}%" title="${esc(k)}: ${esc(eur2(m[k]||0))}"></div>`).join('')}</div>
+    <div class="mlab"><span>${esc(meses[0])}</span><span>Ventas por mes (base imponible)</span><span>${esc(meses[23])}</span></div>
+    <p class="note">Última compra: ${c.ultima_factura?fmtF(c.ultima_factura)+' (hace '+dias(c.ultima_factura)+' días)':'nunca'}${c.primera_factura?' · cliente desde '+fmtF(c.primera_factura):''}</p></div>
+  <div class="card"><h3>Seguimiento comercial</h3><div class="fg">
+    <label>Situación<select data-s="estado">${opts(['Activo','Oportunidad abierta','En riesgo','Recuperar','Inactivo'],s.estado||'','—')}</select></label>
+    <label>Comercial<select data-s="comercial">${opts(MIEMBROS.map(x=>[x.email,x.nombre]),s.comercial||'','Sin asignar')}</select></label>
+    ${f('proximo_paso','Próximo paso')}${f('proximo_fecha','Fecha próximo paso','date')}
+    ${f('oportunidad','Oportunidad (qué le podemos vender)')}${f('valor','Valor estimado (€)','number','min="0" step="100"')}
+  </div></div>
+  <div class="card"><h3>Persona de contacto</h3><div class="fg">${f('contacto_nombre','Nombre')}${f('contacto_cargo','Cargo')}${f('contacto_tel','Teléfono','tel')}${f('contacto_email','Email','email')}</div>
+    <p class="note">De EXIT: ${esc([c.telefono,c.email].filter(Boolean).join(' · ')||'sin teléfono ni email')}</p></div>
+  <div class="card"><h3>Registrar una llamada, visita o email</h3>
+    <div class="fg"><label>Fecha<input id="nFecha" type="date" value="${hoy()}"></label><label>Canal<select id="nCanal">${opts(CANALES,'Llamada')}</select></label><label>Resultado<select id="nRes">${opts(['Sin respuesta','Hablado','Pide presupuesto','Pedido','Incidencia','Visita hecha','Otro'],'','Elige el resultado…')}</select></label></div>
+    <label class="small muted" style="display:grid;gap:3px">Nota<textarea id="nNota"></textarea></label>
+    <button id="nAdd" disabled style="opacity:.5">Registrar</button>
+    <div class="hist">${CN.map(n=>`<div><b>${fmtF(n.fecha)} · ${esc(n.canal)}</b>${n.resultado?' · '+esc(n.resultado):''} <span class="muted small">${esc(nomCom(n.autor))}</span>${n.nota?`<div>${esc(n.nota)}</div>`:''}<button class="sec small" data-ndel="${esc(n.id)}" style="min-height:30px;padding:2px 10px;margin-top:6px">Borrar</button></div>`).join('')||'<div class="muted">Sin contactos registrados.</div>'}</div></div>
+  <div class="card"><h3>Datos en EXIT</h3><p class="small" style="margin:0">${esc([c.domicilio,c.codigo_postal,c.municipio,c.provincia].filter(Boolean).join(', ')||'Sin dirección')}</p>
+    <label class="small muted" style="display:grid;gap:3px">Notas internas<textarea data-s="notas">${esc(s.notas||'')}</textarea></label>
+    <p class="note">Los datos de cliente, ventas y cobros vienen de EXIT y se actualizan solos. Para cambiarlos, hazlo en EXIT.</p></div>`;
+  $('#cerrar').onclick=closeFicha;
+  $('#panel').querySelectorAll('[data-s]').forEach(el=>el.addEventListener('change',()=>{let v=el.value;if(el.type==='number')v=v===''?null:+v;else if(v==='')v=null;guardarSeg({[el.dataset.s]:v})}));
+  $('#nRes').onchange=()=>{const ok=!!$('#nRes').value;$('#nAdd').disabled=!ok;$('#nAdd').style.opacity=ok?1:.5};
+  $('#nAdd').onclick=async()=>{if(!$('#nRes').value)return;const row={empresa:emp,codigo:cod,fecha:$('#nFecha').value||hoy(),canal:$('#nCanal').value,resultado:$('#nRes').value,nota:$('#nNota').value.trim()||null,autor:ME};
+    const {data,error}=await sb.from('crm_notas').insert(row).select().single();if(error){toast('No se pudo guardar');return}CN.unshift(data);toast('Registrado');renderCliente()};
+  $('#panel').querySelectorAll('[data-ndel]').forEach(b=>b.onclick=async()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Pulsa otra vez para borrarlo';return}
+    const {error}=await sb.from('crm_notas').delete().eq('id',b.dataset.ndel);if(error){toast('No se pudo borrar');return}CN=CN.filter(n=>n.id!==b.dataset.ndel);renderCliente()});
+}
+async function esCliente(nombre){if(!CRM_OK)return [];const core=norm(nombre).replace(/\b(s\.?l\.?u?|s\.?a\.?|sociedad limitada|sociedad anonima)\b\.?/g,'').replace(/[^a-z0-9ñ ]/g,' ').trim().split(/\s+/).slice(0,3).join('%');
+  if(core.length<4)return [];const {data}=await sb.from('crm_clientes').select('empresa,codigo,razon_social,ventas_anio').ilike('razon_social','%'+core+'%').limit(3);return data||[]}
+
 /* ---------- vistas ---------- */
-const VISTAS=['empresas','agenda','email','resultados','ajustes'];
-function cur(){const h=location.hash.slice(1);return VISTAS.includes(h)?h:'empresas'}
+const VISTAS=['clientes','empresas','agenda','email','resultados','ajustes'];
+function cur(){const h=location.hash.slice(1);return VISTAS.includes(h)?h:'clientes'}
 function route(){const v=cur();document.querySelectorAll('.view').forEach(s=>s.classList.toggle('hide',s.id!=='v-'+v));document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));renderAll()}
 window.addEventListener('hashchange',route);
-function renderAll(live){renderKpis();const v=cur();
-  if(v==='empresas')renderEmp();else if(v==='agenda')renderAgenda();else if(v==='email')renderEmail();else if(v==='resultados')renderRes();else renderAjustes();
+function renderAll(live){renderKpis();const v=cur();$('#kpis').classList.toggle('hide',v==='clientes');
+  if(v==='clientes')renderClientes();else if(v==='empresas')renderEmp();else if(v==='agenda')renderAgenda();else if(v==='email')renderEmail();else if(v==='resultados')renderRes();else renderAjustes();
+  if(OPENC&&!OPEN){if(!live||!$('#panel').contains(document.activeElement))renderCliente();return}
   if(OPEN&&!live)renderFicha();
   else if(OPEN&&live&&!$('#panel').contains(document.activeElement))renderFicha()}
 start().catch(err=>{console.error(err);document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo conectar con la base de datos. Comprueba la conexión y recarga.</p>')});
