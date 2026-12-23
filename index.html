@@ -612,7 +612,7 @@ function renderClientes(){
 $('#tCli').addEventListener('click',e=>{const tr=e.target.closest('tr[data-ck]');if(tr)openCliente(CEMP,tr.dataset.ck)});
 
 let OPENC=null,CN=[],FTAB='resumen';
-async function openCliente(emp,cod){OPENO=null;OPEND=null;FTAB='resumen';OPENC={emp,cod};OPEN=null;CN=[];renderCliente();$('#drawer').classList.remove('hide');
+async function openCliente(emp,cod){OPENO=null;OPEND=null;FTAB='resumen';if(DOCCLI!==dk(emp,cod)){DOCSEL=null;DOCCLI=dk(emp,cod)}OPENC={emp,cod};cargarDocs(emp,cod);OPEN=null;CN=[];renderCliente();$('#drawer').classList.remove('hide');
   const {data}=await sb.from('crm_notas').select('*').eq('empresa',emp).eq('codigo',cod).order('fecha',{ascending:false});CN=data||[];if(OPENC&&OPENC.cod===cod)renderCliente()}
 async function guardarSeg(patch){const {emp,cod}=OPENC;const c=CC.find(x=>x.codigo===cod)||{};const s={...(CS.get(ck(emp,cod))||{}),...patch,empresa:emp,codigo:cod,nombre:c.razon_social||c.nombre||null};
   delete s.updated_at;CS.set(ck(emp,cod),s);const {error}=await sb.from('crm_seguimiento').upsert(s,{onConflict:'empresa,codigo'});toast(error?'No se pudo guardar':'Guardado');renderClientes()}
@@ -652,6 +652,9 @@ function renderCliente(){
     <p class="note">Los datos de cliente, ventas y cobros vienen de EXIT y se actualizan solos. Para cambiarlos, hazlo en EXIT.</p></div>`;
   $('#cerrar').onclick=closeFicha;enlazarFichaExtra(emp,cod,c.razon_social||c.nombre||null);
   $('#panel').querySelectorAll('[data-ft]').forEach(el=>el.hidden=el.dataset.ft!==FTAB);
+  const elige=el=>{const [tipo,p]=el.dataset.doc.split('|');DOCSEL=DOCSEL&&DOCSEL.tipo===tipo&&DOCSEL.p===p?null:{tipo,p};renderCliente();const l=$('#panel .docs');if(l)l.scrollIntoView({block:'nearest',behavior:'smooth'})};
+  $('#panel').querySelectorAll('[data-doc]').forEach(el=>{el.onclick=()=>elige(el);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();elige(el)}}});
+  const dc=$('#docCerrar');if(dc)dc.onclick=()=>{DOCSEL=null;renderCliente()};
   $('#panel').querySelectorAll('[data-ftab]').forEach(b=>b.onclick=()=>{FTAB=b.dataset.ftab;renderCliente();$('#panel').scrollTop=0});
   $('#panel').querySelectorAll('[data-s]').forEach(el=>el.addEventListener('change',()=>{let v=el.value;if(el.type==='number')v=v===''?null:+v;else if(v==='')v=null;guardarSeg({[el.dataset.s]:v})}));
   $('#nRes').onchange=()=>{const ok=!!$('#nRes').value;$('#nAdd').disabled=!ok;$('#nAdd').style.opacity=ok?1:.5};
@@ -942,21 +945,49 @@ function tabAnalisis(c,s){const el=$('#campTab');
   </div>`}
 
 /* en la ficha del cliente: contratos, ofertas y campañas */
+let DOCSEL=null,DOCCLI=null;const DOCS={};
+const nDocs=n=>n+(n===1?' documento':' documentos');
+const numDoc=n=>{const [e,s,x]=String(n||'').split('-');return x?(s?s+'/':'')+x+' · '+e:String(n||'')};
+async function cargarDocs(emp,cod){const k=dk(emp,cod);if(k in DOCS)return;DOCS[k]='cargando';
+  let out=[],from=0;for(;;){const {data,error}=await sb.from('crm_documentos').select('*').eq('empresa',emp).eq('codigo_cliente',cod).order('fecha',{ascending:false}).range(from,from+999);
+    if(error){DOCS[k]=null;console.warn(error);break}out=out.concat(data);if(data.length<1000){DOCS[k]=out;break}from+=1000}
+  if(OPENC&&OPENC.emp===emp&&OPENC.cod===cod)renderCliente()}
+function listaDocs(c){if(!DOCSEL)return '';const y=new Date().getFullYear();const {tipo,p}=DOCSEL;
+  const enP=f=>p==='total'||String(f||'').startsWith(String(p==='anio'?y:y-1));
+  const titulo={presupuesto:'Presupuestos',albaran:'Albaranes',factura:'Facturas',cobrado:'Cobros',pendiente:'Recibos pendientes de cobro'}[tipo]+(tipo==='pendiente'?'':p==='total'?'':' de '+(p==='anio'?y:y-1));
+  const cab=`<div class="row docshead"><h3 style="flex:5">${esc(titulo)}</h3><button class="sec small" id="docCerrar" style="flex:0 0 auto;min-height:32px;padding:2px 12px">Cerrar lista</button></div>`;
+  let lista,cols;
+  if(tipo==='presupuesto'){lista=OFS.filter(o=>o.tipo==='cliente'&&o.empresa===c.empresa&&o.codigo_cliente===c.codigo&&enP(o.fecha)).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
+    cols=[['Presupuesto',o=>`<b>${esc(numOf(o))}</b>`],['Fecha',o=>fmtF(o.fecha)],['Importe',o=>eur2(o.base_imponible),'r'],['Estado',o=>{const [k,t]=estOf(o);return `<span class="tag t-${k}">${esc(t)}</span>`}],['Qué se ofertó',o=>`<span class="small">${esc((o.descripcion||'').slice(0,90))}</span>`]];
+    if(!lista.length)return `<div class="docs">${cab}<p class="muted">No hay presupuestos en este periodo.</p></div>`;
+    return `<div class="docs">${cab}<div style="overflow-x:auto"><table class="stack"><thead><tr>${cols.map(x=>`<th${x[2]?' class="r"':''}>${x[0]}</th>`).join('')}</tr></thead><tbody>${lista.map(o=>`<tr data-of="${esc(o.id)}" title="Ver el presupuesto">${cols.map(x=>`<td${x[2]?' class="r"':''}>${x[1](o)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${lista.length} ${lista.length===1?'presupuesto':'presupuestos'} · ${eur2(sumF(lista,'base_imponible'))}. Pulsa uno para ver sus líneas.</p></div>`}
+  const D=DOCS[dk(c.empresa,c.codigo)];
+  if(D==='cargando'||D===undefined)return `<div class="docs">${cab}<p class="muted">Cargando documentos…</p></div>`;
+  if(D===null)return `<div class="docs">${cab}<p class="note">Todavía no hay documentos sincronizados. Falta ejecutar <b>supabase-campanas.sql</b> en Supabase y esperar a la próxima sincronización.</p></div>`;
+  const desde='01/01/'+(y-1);
+  if(tipo==='albaran'){lista=D.filter(d=>d.tipo==='albaran'&&enP(d.fecha));cols=[['Albarán',d=>`<b>${esc(numDoc(d.numero))}</b>`],['Fecha',d=>fmtF(d.fecha)],['Importe',d=>eur2(d.base_imponible),'r'],['Estado',d=>`<span class="tag ${d.estado==='Facturado'?'t-ok':'t-sin'}">${esc(d.estado||'')}</span>`],['Factura',d=>esc(d.referencia?numDoc(d.referencia):'')]]}
+  else if(tipo==='factura'){lista=D.filter(d=>d.tipo==='factura'&&enP(d.fecha));cols=[['Factura',d=>`<b>${esc(numDoc(d.numero))}</b>`],['Fecha',d=>fmtF(d.fecha)],['Base imponible',d=>eur2(d.base_imponible),'r'],['Total',d=>d.total!=null?eur2(d.total):'','r']]}
+  else{lista=D.filter(d=>d.tipo==='recibo'&&(tipo==='cobrado'?d.estado==='Cobrado'&&enP(d.fecha_cobro):d.estado!=='Cobrado')).sort((a,b)=>String(tipo==='cobrado'?b.fecha_cobro:a.vencimiento).localeCompare(String(tipo==='cobrado'?a.fecha_cobro:b.vencimiento)));
+    cols=[['Factura',d=>`<b>${esc(numDoc(d.referencia))}</b>`],['Fecha factura',d=>fmtF(d.fecha)],['Vencimiento',d=>fmtF(d.vencimiento)],['Importe',d=>eur2(d.total),'r'],[tipo==='cobrado'?'Cobrado el':'Estado',d=>tipo==='cobrado'?fmtF(d.fecha_cobro):`<span class="tag ${d.estado==='Pendiente'?'t-ab':'t-baja'}">${esc(d.estado)}</span>`]]}
+  const tot=sumF(lista,tipo==='factura'||tipo==='albaran'?'base_imponible':'total');
+  const aviso=p==='total'&&tipo!=='pendiente'?`<p class="note">Se muestran los documentos desde el ${desde}; el total de la tabla incluye también los anteriores.</p>`:'';
+  return `<div class="docs">${cab}${lista.length?`<div style="overflow-x:auto"><table class="stack"><thead><tr>${cols.map(x=>`<th${x[2]?' class="r"':''}>${x[0]}</th>`).join('')}</tr></thead><tbody>${lista.map(d=>`<tr style="cursor:default">${cols.map(x=>`<td${x[2]?' class="r"':''}>${x[1](d)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${nDocs(lista.length)} · ${eur2(tot)}</p>`:'<p class="muted">No hay documentos en este periodo.</p>'}${aviso}</div>`}
 function resumenCliente(c){const r=c.resumen||{};const y=new Date().getFullYear();
   const ofs=OFS.filter(o=>o.tipo==='cliente'&&o.empresa===c.empresa&&o.codigo_cliente===c.codigo);
   const ofY=k=>{const l=ofs.filter(o=>k==='total'||String(o.fecha||'').startsWith(String(k==='anio'?y:y-1)));return [l.length,sumF(l,'base_imponible')]};
   const celda=v=>v&&v[0]?`<b>${eur2(v[1])}</b><small>${v[0]} ${v[0]===1?'documento':'documentos'}</small>`:'<span class="muted">—</span>';
   const imp=v=>v?`<b>${eur2(v)}</b>`:'<span class="muted">—</span>';
-  const fila=(t,a,b,tot,nota)=>`<tr style="cursor:default"><th scope="row">${t}${nota?`<small>${nota}</small>`:''}</th><td>${a}</td><td>${b}</td><td>${tot}</td></tr>`;
+  const sel=(t,p)=>DOCSEL&&DOCSEL.tipo===t&&DOCSEL.p===p?' sel':'';
+  const fila=(t,a,b,tot,nota,tipo)=>`<tr><th scope="row" class="dsel${sel(tipo,'total')}" data-doc="${tipo}|total" tabindex="0">${t}${nota?`<small>${nota}</small>`:''}</th><td class="dsel${sel(tipo,'anio')}" data-doc="${tipo}|anio" tabindex="0">${a}</td><td class="dsel${sel(tipo,'ant')}" data-doc="${tipo}|ant" tabindex="0">${b}</td><td class="dsel${sel(tipo,'total')}" data-doc="${tipo}|total" tabindex="0">${tot}</td></tr>`;
   const al=r.albaranes,fa=r.facturas,co=r.cobrado;
   const sinF=al&&al.sin_facturar&&al.sin_facturar[0]?`${al.sin_facturar[0]} sin facturar: ${eur2(al.sin_facturar[1])}`:'';
   return `<div class="card" data-ft="resumen"><h3>Resumen comercial</h3><div style="overflow-x:auto"><table class="resumen"><thead><tr><th></th><th>${y}</th><th>${y-1}</th><th>Total</th></tr></thead><tbody>
-    ${fila('Presupuestos',celda(ofY('anio')),celda(ofY('ant')),celda(ofY('total')),ofs.filter(acept).length?ofs.filter(acept).length+' aceptados':'')}
-    ${r.con_albaranes===false?'':fila('Albaranes',celda(al&&al.anio),celda(al&&al.ant),celda(al&&al.total),sinF)}
-    ${fila('Facturas',celda(fa&&fa.anio),celda(fa&&fa.ant),celda(fa&&fa.total),'')}
-    ${fila('Cobrado',imp(co&&co.anio),imp(co&&co.ant),imp(co&&co.total),'')}
-    <tr style="cursor:default" class="pend"><th scope="row">Pendiente de cobro${c.vencido>0?`<small>vencido: ${eur2(c.vencido)}</small>`:''}</th><td colspan="2"></td><td><b class="${c.vencido>0?'down':''}">${eur2(c.pendiente_cobro)}</b></td></tr>
-  </tbody></table></div><p class="note">Importes sin impuestos (base imponible), salvo cobrado y pendiente, que son importes de recibos.${r.facturas===undefined?' El resumen de albaranes, facturas y cobros llegará con la próxima sincronización.':''}</p></div>`}
+    ${fila('Presupuestos',celda(ofY('anio')),celda(ofY('ant')),celda(ofY('total')),ofs.filter(acept).length?ofs.filter(acept).length+' aceptados':'','presupuesto')}
+    ${r.con_albaranes===false?'':fila('Albaranes',celda(al&&al.anio),celda(al&&al.ant),celda(al&&al.total),sinF,'albaran')}
+    ${fila('Facturas',celda(fa&&fa.anio),celda(fa&&fa.ant),celda(fa&&fa.total),'','factura')}
+    ${fila('Cobrado',imp(co&&co.anio),imp(co&&co.ant),imp(co&&co.total),'','cobrado')}
+    <tr class="pend"><th scope="row" class="dsel${sel('pendiente','total')}" data-doc="pendiente|total" tabindex="0">Pendiente de cobro${c.vencido>0?`<small>vencido: ${eur2(c.vencido)}</small>`:''}</th><td colspan="2"></td><td class="dsel${sel('pendiente','total')}" data-doc="pendiente|total" tabindex="0"><b class="${c.vencido>0?'down':''}">${eur2(c.pendiente_cobro)}</b></td></tr>
+  </tbody></table></div>${listaDocs(c)}<p class="note">Pulsa una fila o una cifra para ver los documentos. Importes sin impuestos (base imponible), salvo cobrado y pendiente, que son importes de recibos.${r.facturas===undefined?' El resumen de albaranes, facturas y cobros llegará con la próxima sincronización.':''}</p></div>`}
 function fichaClienteExtra(emp,cod){const ctr=CTRM.get(dk(emp,cod))||[];const ofs=OFS.filter(o=>o.tipo==='cliente'&&o.empresa===emp&&o.codigo_cliente===cod).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
   const camps=CD.filter(d=>d.tipo==='cliente'&&d.ref===dk(emp,cod)).map(d=>({d,c:CAMPS.find(x=>x.id===d.campana_id)})).filter(x=>x.c);
   const libres=CAMPS.filter(c=>campEmp(c)===emp&&c.estado!=='Cerrada'&&c.destino!=='prospectos'&&!camps.some(x=>x.c.id===c.id));
@@ -1004,7 +1035,7 @@ const campsDeOferta=o=>CAMPS.filter(c=>ofertasDe(c).some(x=>x.id===o.id));
 function openOferta(id){OPEN=null;OPENC=null;OPEND=null;OPENO=id;renderOferta();$('#drawer').classList.remove('hide')}
 function renderOferta(){const o=OFS.find(x=>x.id===OPENO);if(!o){closeFicha();return}const [k,t]=estOf(o);const cs=campsDeOferta(o);
   const libres=CAMPS.filter(c=>campEmp(c)===o.empresa&&c.estado!=='Cerrada'&&!cs.some(x=>x.id===c.id));const lin=o.lineas||[];
-  $('#panel').innerHTML=`<div class="row" style="align-items:start"><div style="flex:5"><h2>Oferta ${esc(numOf(o))}</h2><div class="muted small">${fmtF(o.fecha)} · empresa ${esc(o.empresa)}${o.version?' · versión '+esc(o.version):''}${o.usuario?' · hecha por '+esc(o.usuario):''}</div></div>${OBACK?'<button class="sec" id="oVolver" style="flex:0 0 auto">← Volver al cliente</button>':''}<button class="sec" id="cerrar" style="flex:0 0 auto">Cerrar</button></div>
+  $('#panel').innerHTML=`<div class="row" style="align-items:start"><div style="flex:5"><h2>Oferta ${esc(numOf(o))}</h2><div class="muted small">${fmtF(o.fecha)} · empresa ${esc(o.empresa)}${o.version?' · versión '+esc(o.version):''}${o.usuario?' · hecha por '+esc(o.usuario):''}</div></div>${OBACK?'<button class="sec" id="oVolver" style="flex:0 0 auto">← Volver</button>':''}<button class="sec" id="cerrar" style="flex:0 0 auto">Cerrar</button></div>
   <div><span class="tag t-${k}">${esc(t)}</span></div>
   <div class="card"><div class="ckpis" style="margin:0"><div><b>${eur2(o.base_imponible)}</b><span>base imponible</span></div><div><b>${eur2(o.total)}</b><span>total</span></div><div><b>${lin.length}</b><span>líneas</span></div></div>
     <p style="margin:0"><b>${esc(o.razon_social||'')}</b> <span class="muted small">${o.tipo==='potencial'?'cliente potencial ':'cliente '}${esc(o.codigo_cliente)}</span>${o.tipo==='cliente'?` · <a href="#" id="oCli">ver ficha del cliente</a>`:''}</p>
@@ -1014,12 +1045,12 @@ function renderOferta(){const o=OFS.find(x=>x.id===OPENO);if(!o){closeFicha();re
     ${libres.length?`<div class="row"><select id="oCamp">${opts(libres.map(c=>[c.id,c.nombre+' ('+c.codigo+')']),'','Asignar a una campaña…')}</select><button class="sec" id="oAsig" style="flex:0 0 auto">Asignar</button></div>`:''}
     <p class="note">Los datos de la oferta vienen de EXIT y se actualizan solos. Para cambiarla, hazlo en EXIT.</p></div>`;
   $('#cerrar').onclick=closeFicha;
-  const vb=$('#oVolver');if(vb)vb.onclick=()=>{const b=OBACK;OBACK=null;openDestino(b.cid,b.tipo,b.ref)};
+  const vb=$('#oVolver');if(vb)vb.onclick=async()=>{const b=OBACK;OBACK=null;if(b.cli){await openCliente(b.cli.emp,b.cli.cod);FTAB=b.ft||'resumen';renderCliente()}else openDestino(b.cid,b.tipo,b.ref)};
   const cl=$('#oCli');if(cl)cl.onclick=async e=>{e.preventDefault();OPENO=null;await abrirCliente(o.empresa,o.codigo_cliente)};
   const as=$('#oAsig');if(as)as.onclick=async()=>{const id=$('#oCamp').value;if(!id){toast('Elige una campaña');return}await decidir(CAMPS.find(c=>c.id===id),o.id,'si');renderOferta()};
   $('#panel').querySelectorAll('[data-oquita]').forEach(b=>b.onclick=async()=>{await decidir(CAMPS.find(c=>c.id===b.dataset.oquita),o.id,'no');renderOferta()});
 }
-document.addEventListener('click',e=>{const r=e.target.closest('[data-of]');if(!r||e.target.closest('button,select,a,input'))return;OBACK=OPEND?{...OPEND}:null;openOferta(r.dataset.of)});
+document.addEventListener('click',e=>{const r=e.target.closest('[data-of]');if(!r||e.target.closest('button,select,a,input'))return;OBACK=OPEND?{...OPEND}:OPENC?{cli:{...OPENC},ft:FTAB}:null;openOferta(r.dataset.of)});
 
 /* ---------- vistas ---------- */
 const VISTAS=['clientes','campanas','empresas','agenda','email','resultados','ajustes'];
@@ -1211,6 +1242,13 @@ table.resumen tbody th{font-weight:600;color:var(--ink);font-size:14px;backgroun
 table.resumen small{display:block;font-size:12px;color:var(--mute);font-weight:400}
 table.resumen td b{font-weight:600}
 table.resumen tr.pend td,table.resumen tr.pend th{border-top:2px solid var(--line);border-bottom:0}
+.dsel{cursor:pointer}
+table.resumen tbody tr:hover{background:none}
+table.resumen .dsel:hover{background:#EEF4F9}
+table.resumen .dsel.sel{background:#E1EDF6;box-shadow:inset 0 -2px 0 var(--acc)}
+table.resumen tbody th.dsel:hover{color:var(--acc)}
+.docs{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.docs .r,th.r{text-align:right}
 .ftabs{margin:0;position:sticky;top:-18px;background:var(--bg);z-index:2;padding-top:4px;min-height:49px;overflow-y:hidden}
 [data-ft][hidden]{display:none!important}
 .ftabs button{padding:10px 13px}
