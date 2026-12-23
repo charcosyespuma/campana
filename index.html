@@ -129,12 +129,12 @@ tbody tr:hover{background:light-dark(#f1f9fc,#103a4c)}
   <div class="bar">
     <select id="cEmp" style="flex:2 1 220px"></select>
     <input class="grow" id="cq" placeholder="Buscar cliente, CIF, municipio o teléfono">
-    <select id="cFil"><option value="">Todos los clientes</option><option value="activos">Compran este año</option><option value="sin">Sin compras en 60 días</option><option value="baja">Bajan respecto al año pasado</option><option value="venc">Con cobros vencidos</option><option value="seg">Con próximo paso</option><option value="ctr">Con contrato activo</option><option value="noctr">Sin contrato activo</option></select>
-    <select id="cOrd"><option value="ventas">Más ventas este año</option><option value="ultima">Compra más reciente</option><option value="venc">Más vencido</option><option value="nombre">Nombre</option></select>
+    <select id="cFil"><option value="">Todos los clientes</option><option value="activos">Compran este año</option><option value="sin">Sin compras en 60 días</option><option value="baja">Bajan respecto al año pasado</option><option value="seg">Con próximo paso</option><option value="ctr">Con contrato activo</option><option value="noctr">Sin contrato activo</option></select>
+    <select id="cOrd"><option value="ventas">Más ventas este año</option><option value="ultima">Compra más reciente</option><option value="nombre">Nombre</option></select>
   </div>
   <div class="ckpis" id="cKpis"></div>
   <div class="small muted" id="cCount" style="margin-bottom:8px"></div>
-  <div style="overflow-x:auto"><table class="stack"><thead><tr><th>Cliente</th><th>Ventas este año</th><th class="c-hide">Año anterior</th><th>Última compra</th><th>Vencido</th><th class="c-hide">Próximo paso</th></tr></thead><tbody id="tCli"></tbody></table></div>
+  <div style="overflow-x:auto"><table class="stack"><thead><tr><th>Cliente</th><th>Ventas este año</th><th class="c-hide">Año anterior</th><th>Última compra</th><th class="c-hide">Próximo paso</th></tr></thead><tbody id="tCli"></tbody></table></div>
   <div class="pager"><button class="sec" id="cPrev">Anterior</button><span id="cInfo" class="small"></span><button class="sec" id="cNext">Siguiente</button></div>
   <p class="note" id="cSync" style="margin-top:10px"></p>
 </section>
@@ -591,25 +591,24 @@ function renderClientes(){
     if(fil==='activos')return c.ventas_anio>0;
     if(fil==='sin')return c.ultima_factura&&dias(c.ultima_factura)>60&&dias(c.ultima_factura)<730;
     if(fil==='baja')return c.ventas_mismo_periodo_anterior>0&&c.ventas_anio<c.ventas_mismo_periodo_anterior*0.8;
-    if(fil==='venc')return c.vencido>0;
     if(fil==='seg')return (CS.get(ck(c.empresa,c.codigo))||{}).proximo_fecha;
     if(fil==='ctr')return ctrActivos(c.empresa,c.codigo).length>0;
     if(fil==='noctr')return !ctrActivos(c.empresa,c.codigo).length;
     return true});
-  const S={ventas:(a,b)=>b.ventas_anio-a.ventas_anio,ultima:(a,b)=>String(b.ultima_factura||'').localeCompare(String(a.ultima_factura||'')),venc:(a,b)=>b.vencido-a.vencido,nombre:(a,b)=>String(a.razon_social||'').localeCompare(String(b.razon_social||''),'es')};
+  const S={ventas:(a,b)=>b.ventas_anio-a.ventas_anio,ultima:(a,b)=>String(b.ultima_factura||'').localeCompare(String(a.ultima_factura||'')),nombre:(a,b)=>String(a.razon_social||'').localeCompare(String(b.razon_social||''),'es')};
   list.sort(S[ord]);
   const tot=CC.reduce((a,c)=>{a.v+=+c.ventas_anio||0;a.p+=+c.ventas_mismo_periodo_anterior||0;a.ve+=+c.vencido||0;if(c.ventas_anio>0)a.act++;if(c.ultima_factura&&dias(c.ultima_factura)>60&&dias(c.ultima_factura)<730)a.sin++;return a},{v:0,p:0,ve:0,act:0,sin:0});
-  $('#cKpis').innerHTML=`<div><b>${eur2(tot.v)}</b><span>ventas este año <span class="${tot.v>=tot.p?'up':'down'}">${esc(variacion(tot.v,tot.p))}</span> vs mismo periodo</span></div><div><b>${tot.act}</b><span>clientes con compras este año</span></div><div><b>${tot.sin}</b><span>sin compras en 60 días</span></div><div><b class="${tot.ve>0?'down':''}">${eur2(tot.ve)}</b><span>cobros vencidos</span></div>`;
+  $('#cKpis').innerHTML=`<div><b>${eur2(tot.v)}</b><span>ventas este año <span class="${tot.v>=tot.p?'up':'down'}">${esc(variacion(tot.v,tot.p))}</span> vs mismo periodo</span></div><div><b>${tot.act}</b><span>clientes con compras este año</span></div><div><b>${tot.sin}</b><span>sin compras en 60 días</span></div>`;
   const pages=Math.max(1,Math.ceil(list.length/PER));cpage=Math.min(cpage,pages-1);
   $('#cCount').textContent=list.length+' clientes';$('#cInfo').textContent=`Página ${cpage+1} de ${pages}`;
   $('#tCli').innerHTML=list.slice(cpage*PER,cpage*PER+PER).map(c=>{const s=CS.get(ck(c.empresa,c.codigo))||{};const h=hoy();
-    return `<tr data-ck="${esc(c.codigo)}"><td><b>${esc(c.razon_social||c.nombre||c.codigo)}</b><div class="small muted">${esc([c.codigo,c.municipio,c.telefono].filter(Boolean).join(' · '))}</div>${avisos(c).map(([k,t])=>`<span class="tag t-${k}">${esc(t)}</span>`).join('')}${ctrActivos(c.empresa,c.codigo).length?'<span class="tag t-ctr">Contrato activo</span>':''}</td><td>${eur2(c.ventas_anio)} <span class="small ${c.ventas_anio>=c.ventas_mismo_periodo_anterior?'up':'down'}">${esc(variacion(c.ventas_anio,c.ventas_mismo_periodo_anterior))}</span></td><td class="c-hide">${eur2(c.ventas_anio_anterior)}</td><td>${fmtF(c.ultima_factura)}</td><td class="${c.vencido>0?'late':''}">${c.vencido>0?eur2(c.vencido):''}</td><td class="c-hide">${s.proximo_fecha?`<span class="${s.proximo_fecha<h?'late':''}">${fmtF(s.proximo_fecha)}</span> `:''}${esc(s.proximo_paso||'')}</td></tr>`}).join('')||'<tr><td colspan="6" class="muted">Ningún cliente con estos filtros.</td></tr>';
+    return `<tr data-ck="${esc(c.codigo)}"><td><b>${esc(c.razon_social||c.nombre||c.codigo)}</b><div class="small muted">${esc([c.codigo,c.municipio,c.telefono].filter(Boolean).join(' · '))}</div>${avisos(c).filter(([k])=>k!=='venc').map(([k,t])=>`<span class="tag t-${k}">${esc(t)}</span>`).join('')}${ctrActivos(c.empresa,c.codigo).length?'<span class="tag t-ctr">Contrato activo</span>':''}</td><td>${eur2(c.ventas_anio)} <span class="small ${c.ventas_anio>=c.ventas_mismo_periodo_anterior?'up':'down'}">${esc(variacion(c.ventas_anio,c.ventas_mismo_periodo_anterior))}</span></td><td class="c-hide">${eur2(c.ventas_anio_anterior)}</td><td>${fmtF(c.ultima_factura)}</td><td class="c-hide">${s.proximo_fecha?`<span class="${s.proximo_fecha<h?'late':''}">${fmtF(s.proximo_fecha)}</span> `:''}${esc(s.proximo_paso||'')}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">Ningún cliente con estos filtros.</td></tr>';
   const ult=CE.find(e=>e.empresa===CEMP);$('#cSync').textContent=ult?'Datos de EXIT actualizados: '+new Date(ult.sync_at).toLocaleString('es-ES'):'';
 }
 $('#tCli').addEventListener('click',e=>{const tr=e.target.closest('tr[data-ck]');if(tr)openCliente(CEMP,tr.dataset.ck)});
 
-let OPENC=null,CN=[];
-async function openCliente(emp,cod){OPENO=null;OPEND=null;OPENC={emp,cod};OPEN=null;CN=[];renderCliente();$('#drawer').classList.remove('hide');
+let OPENC=null,CN=[],FTAB='resumen';
+async function openCliente(emp,cod){OPENO=null;OPEND=null;FTAB='resumen';OPENC={emp,cod};OPEN=null;CN=[];renderCliente();$('#drawer').classList.remove('hide');
   const {data}=await sb.from('crm_notas').select('*').eq('empresa',emp).eq('codigo',cod).order('fecha',{ascending:false});CN=data||[];if(OPENC&&OPENC.cod===cod)renderCliente()}
 async function guardarSeg(patch){const {emp,cod}=OPENC;const c=CC.find(x=>x.codigo===cod)||{};const s={...(CS.get(ck(emp,cod))||{}),...patch,empresa:emp,codigo:cod,nombre:c.razon_social||c.nombre||null};
   delete s.updated_at;CS.set(ck(emp,cod),s);const {error}=await sb.from('crm_seguimiento').upsert(s,{onConflict:'empresa,codigo'});toast(error?'No se pudo guardar':'Guardado');renderClientes()}
@@ -622,28 +621,32 @@ function renderCliente(){
   $('#panel').innerHTML=`
   <div class="row" style="align-items:start"><div style="flex:5"><h2>${esc(c.razon_social||c.nombre||c.codigo)}</h2><div class="muted small">Cliente ${esc(c.codigo)} · empresa ${esc(emp)}${c.cif?' · CIF '+esc(c.cif):''}${c.fecha_alta?' · alta '+fmtF(c.fecha_alta):''}</div></div><button class="sec" id="cerrar" style="flex:0 0 auto">Cerrar</button></div>
   <div>${avisos(c).map(([k,t])=>`<span class="tag t-${k}">${esc(t)}</span>`).join('')}</div>
-  <div class="card"><div class="ckpis" style="margin:0"><div><b>${eur2(c.ventas_anio)}</b><span>este año · ${esc(c.facturas_anio)} facturas</span></div><div><b>${eur2(c.ventas_mismo_periodo_anterior)}</b><span>mismo periodo año anterior <span class="${c.ventas_anio>=c.ventas_mismo_periodo_anterior?'up':'down'}">${esc(variacion(c.ventas_anio,c.ventas_mismo_periodo_anterior))}</span></span></div><div><b>${eur2(c.ventas_anio_anterior)}</b><span>todo el año anterior</span></div><div><b class="${c.vencido>0?'down':''}">${eur2(c.pendiente_cobro)}</b><span>pendiente de cobro${c.vencido>0?` · ${eur2(c.vencido)} vencido`:''}</span></div></div>
+  <div class="subtabs ftabs" role="tablist">${[['resumen','Resumen'],['seguimiento','Seguimiento'],['actividad','Llamadas y visitas'+(CN.length?' ('+CN.length+')':'')],['contratos','Contratos y ofertas'],['campanas','Campañas'],['datos','Datos']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${FTAB===k}" data-ftab="${k}">${esc(l)}</button>`).join('')}</div>
+  <div class="card" data-ft="resumen"><div class="ckpis" style="margin:0"><div><b>${eur2(c.ventas_anio)}</b><span>este año · ${esc(c.facturas_anio)} facturas</span></div><div><b>${eur2(c.ventas_mismo_periodo_anterior)}</b><span>mismo periodo año anterior <span class="${c.ventas_anio>=c.ventas_mismo_periodo_anterior?'up':'down'}">${esc(variacion(c.ventas_anio,c.ventas_mismo_periodo_anterior))}</span></span></div><div><b>${eur2(c.ventas_anio_anterior)}</b><span>todo el año anterior</span></div><div><b class="${c.vencido>0?'down':''}">${eur2(c.pendiente_cobro)}</b><span>pendiente de cobro${c.vencido>0?` · ${eur2(c.vencido)} vencido`:''}</span></div></div>
     <div class="mbars" aria-label="Ventas por mes, últimos 24 meses">${meses.map(k=>`<div class="${k.startsWith(curY)?'cur':''}" style="height:${((+m[k]||0)/mx*100).toFixed(1)}%" title="${esc(k)}: ${esc(eur2(m[k]||0))}"></div>`).join('')}</div>
     <div class="mlab"><span>${esc(meses[0])}</span><span>Ventas por mes (base imponible)</span><span>${esc(meses[23])}</span></div>
     <p class="note">Última compra: ${c.ultima_factura?fmtF(c.ultima_factura)+' (hace '+dias(c.ultima_factura)+' días)':'nunca'}${c.primera_factura?' · cliente desde '+fmtF(c.primera_factura):''}</p></div>
+  ${resumenCliente(c)}
   ${fichaClienteExtra(emp,cod)}
-  <div class="card"><h3>Seguimiento comercial</h3><div class="fg">
+  <div class="card" data-ft="seguimiento"><h3>Seguimiento comercial</h3><div class="fg">
     <label>Situación<select data-s="estado">${opts(['Activo','Oportunidad abierta','En riesgo','Recuperar','Inactivo'],s.estado||'','—')}</select></label>
     <label>Comercial<select data-s="comercial">${opts(MIEMBROS.map(x=>[x.email,x.nombre]),s.comercial||'','Sin asignar')}</select></label>
     ${f('proximo_paso','Próximo paso')}${f('proximo_fecha','Fecha próximo paso','date')}
     ${f('oportunidad','Oportunidad (qué le podemos vender)')}${f('valor','Valor estimado (€)','number','min="0" step="100"')}
   </div></div>
-  <div class="card"><h3>Persona de contacto</h3><div class="fg">${f('contacto_nombre','Nombre')}${f('contacto_cargo','Cargo')}${f('contacto_tel','Teléfono','tel')}${f('contacto_email','Email','email')}</div>
+  <div class="card" data-ft="seguimiento"><h3>Persona de contacto</h3><div class="fg">${f('contacto_nombre','Nombre')}${f('contacto_cargo','Cargo')}${f('contacto_tel','Teléfono','tel')}${f('contacto_email','Email','email')}</div>
     <p class="note">De EXIT: ${esc([c.telefono,c.email].filter(Boolean).join(' · ')||'sin teléfono ni email')}</p></div>
-  <div class="card"><h3>Registrar una llamada, visita o email</h3>
+  <div class="card" data-ft="actividad"><h3>Registrar una llamada, visita o email</h3>
     <div class="fg"><label>Fecha<input id="nFecha" type="date" value="${hoy()}"></label><label>Canal<select id="nCanal">${opts(CANALES,'Llamada')}</select></label><label>Resultado<select id="nRes">${opts(['Sin respuesta','Hablado','Pide presupuesto','Pedido','Incidencia','Visita hecha','Otro'],'','Elige el resultado…')}</select></label></div>
     <label class="small muted" style="display:grid;gap:3px">Nota<textarea id="nNota"></textarea></label>
     <button id="nAdd" disabled style="opacity:.5">Registrar</button>
     <div class="hist">${CN.map(n=>`<div><b>${fmtF(n.fecha)} · ${esc(n.canal)}</b>${n.resultado?' · '+esc(n.resultado):''} <span class="muted small">${esc(nomCom(n.autor))}</span>${n.nota?`<div>${esc(n.nota)}</div>`:''}<button class="sec small" data-ndel="${esc(n.id)}" style="min-height:30px;padding:2px 10px;margin-top:6px">Borrar</button></div>`).join('')||'<div class="muted">Sin contactos registrados.</div>'}</div></div>
-  <div class="card"><h3>Datos en EXIT</h3><p class="small" style="margin:0">${esc([c.domicilio,c.codigo_postal,c.municipio,c.provincia].filter(Boolean).join(', ')||'Sin dirección')}</p>
+  <div class="card" data-ft="datos"><h3>Datos en EXIT</h3><p class="small" style="margin:0">${esc([c.domicilio,c.codigo_postal,c.municipio,c.provincia].filter(Boolean).join(', ')||'Sin dirección')}</p>
     <label class="small muted" style="display:grid;gap:3px">Notas internas<textarea data-s="notas">${esc(s.notas||'')}</textarea></label>
     <p class="note">Los datos de cliente, ventas y cobros vienen de EXIT y se actualizan solos. Para cambiarlos, hazlo en EXIT.</p></div>`;
   $('#cerrar').onclick=closeFicha;enlazarFichaExtra(emp,cod,c.razon_social||c.nombre||null);
+  $('#panel').querySelectorAll('[data-ft]').forEach(el=>el.hidden=el.dataset.ft!==FTAB);
+  $('#panel').querySelectorAll('[data-ftab]').forEach(b=>b.onclick=()=>{FTAB=b.dataset.ftab;renderCliente();$('#panel').scrollTop=0});
   $('#panel').querySelectorAll('[data-s]').forEach(el=>el.addEventListener('change',()=>{let v=el.value;if(el.type==='number')v=v===''?null:+v;else if(v==='')v=null;guardarSeg({[el.dataset.s]:v})}));
   $('#nRes').onchange=()=>{const ok=!!$('#nRes').value;$('#nAdd').disabled=!ok;$('#nAdd').style.opacity=ok?1:.5};
   $('#nAdd').onclick=async()=>{if(!$('#nRes').value)return;const row={empresa:emp,codigo:cod,fecha:$('#nFecha').value||hoy(),canal:$('#nCanal').value,resultado:$('#nRes').value,nota:$('#nNota').value.trim()||null,autor:ME};
@@ -882,7 +885,7 @@ async function decidir(c,oid,decision){const {error}=await sb.from('campana_ofer
   if(error){toast('No se pudo guardar');console.error(error);return}CO=CO.filter(x=>!(x.campana_id===c.id&&x.oferta_id===oid));CO.push({campana_id:c.id,oferta_id:oid,decision});toast(decision==='si'?'Añadida a la campaña':'Quitada de la campaña');renderCampanas()}
 async function olvidar(c,oid){await sb.from('campana_ofertas').delete().match({campana_id:c.id,oferta_id:oid});CO=CO.filter(x=>!(x.campana_id===c.id&&x.oferta_id===oid));renderCampanas()}
 function tabOfertas(c,s){const el=$('#campTab');
-  if(!OFS.length){el.innerHTML='<div class="card"><p class="note">Todavía no han llegado ofertas de EXIT. Llegarán con la próxima sincronización del servidor (cada 15 minutos).</p></div>';return}
+  if(!OFS.length){el.innerHTML='<div class="card"><p class="note">Todavía no han llegado ofertas de EXIT. Llegarán con la próxima sincronización del servidor (cada 5 minutos).</p></div>';return}
   const ligadas=new Set(s.of.map(o=>o.id)),dec=new Map(CO.filter(x=>x.campana_id===c.id).map(x=>[x.oferta_id,x.decision]));
   const ini=c.fecha_inicio||String(c.created_at||'').slice(0,10),fin=c.fecha_fin||hoy();const prop=s.rev;
   const desc=OFS.filter(o=>dec.get(o.id)==='no');
@@ -933,14 +936,29 @@ function tabAnalisis(c,s){const el=$('#campTab');
   </div>`}
 
 /* en la ficha del cliente: contratos, ofertas y campañas */
+function resumenCliente(c){const r=c.resumen||{};const y=new Date().getFullYear();
+  const ofs=OFS.filter(o=>o.tipo==='cliente'&&o.empresa===c.empresa&&o.codigo_cliente===c.codigo);
+  const ofY=k=>{const l=ofs.filter(o=>k==='total'||String(o.fecha||'').startsWith(String(k==='anio'?y:y-1)));return [l.length,sumF(l,'base_imponible')]};
+  const celda=v=>v&&v[0]?`<b>${eur2(v[1])}</b><small>${v[0]} ${v[0]===1?'documento':'documentos'}</small>`:'<span class="muted">—</span>';
+  const imp=v=>v?`<b>${eur2(v)}</b>`:'<span class="muted">—</span>';
+  const fila=(t,a,b,tot,nota)=>`<tr style="cursor:default"><th scope="row">${t}${nota?`<small>${nota}</small>`:''}</th><td>${a}</td><td>${b}</td><td>${tot}</td></tr>`;
+  const al=r.albaranes,fa=r.facturas,co=r.cobrado;
+  const sinF=al&&al.sin_facturar&&al.sin_facturar[0]?`${al.sin_facturar[0]} sin facturar: ${eur2(al.sin_facturar[1])}`:'';
+  return `<div class="card" data-ft="resumen"><h3>Resumen comercial</h3><div style="overflow-x:auto"><table class="resumen"><thead><tr><th></th><th>${y}</th><th>${y-1}</th><th>Total</th></tr></thead><tbody>
+    ${fila('Presupuestos',celda(ofY('anio')),celda(ofY('ant')),celda(ofY('total')),ofs.filter(acept).length?ofs.filter(acept).length+' aceptados':'')}
+    ${r.con_albaranes===false?'':fila('Albaranes',celda(al&&al.anio),celda(al&&al.ant),celda(al&&al.total),sinF)}
+    ${fila('Facturas',celda(fa&&fa.anio),celda(fa&&fa.ant),celda(fa&&fa.total),'')}
+    ${fila('Cobrado',imp(co&&co.anio),imp(co&&co.ant),imp(co&&co.total),'')}
+    <tr style="cursor:default" class="pend"><th scope="row">Pendiente de cobro${c.vencido>0?`<small>vencido: ${eur2(c.vencido)}</small>`:''}</th><td colspan="2"></td><td><b class="${c.vencido>0?'down':''}">${eur2(c.pendiente_cobro)}</b></td></tr>
+  </tbody></table></div><p class="note">Importes sin impuestos (base imponible), salvo cobrado y pendiente, que son importes de recibos.${r.facturas===undefined?' El resumen de albaranes, facturas y cobros llegará con la próxima sincronización.':''}</p></div>`}
 function fichaClienteExtra(emp,cod){const ctr=CTRM.get(dk(emp,cod))||[];const ofs=OFS.filter(o=>o.tipo==='cliente'&&o.empresa===emp&&o.codigo_cliente===cod).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
   const camps=CD.filter(d=>d.tipo==='cliente'&&d.ref===dk(emp,cod)).map(d=>({d,c:CAMPS.find(x=>x.id===d.campana_id)})).filter(x=>x.c);
   const libres=CAMPS.filter(c=>campEmp(c)===emp&&c.estado!=='Cerrada'&&c.destino!=='prospectos'&&!camps.some(x=>x.c.id===c.id));
   const enCamp=o=>CAMPS.filter(c=>ofertasDe(c).some(x=>x.id===o.id)).map(c=>c.codigo);
-  return `<div class="card"><h3>Contratos en EXIT</h3>${ctr.length?ctr.map(x=>`<div class="hist"><div><b>${esc(x.tipo||'Contrato')} ${esc([x.serie,x.numero].filter(Boolean).join('/'))}</b> <span class="tag ${x.activo?'t-ok':'t-baja'}">${x.activo?'Activo':'De baja'+(x.fecha_baja?' desde '+fmtF(x.fecha_baja):'')}</span>
+  return `<div class="card" data-ft="contratos"><h3>Contratos en EXIT</h3>${ctr.length?ctr.map(x=>`<div class="hist"><div><b>${esc(x.tipo||'Contrato')} ${esc([x.serie,x.numero].filter(Boolean).join('/'))}</b> <span class="tag ${x.activo?'t-ok':'t-baja'}">${x.activo?'Activo':'De baja'+(x.fecha_baja?' desde '+fmtF(x.fecha_baja):'')}</span>
       <div class="small">${esc(x.descripcion||'')}</div><div class="small muted">${[x.fecha?'desde '+fmtF(x.fecha):'',anual(x)?eur(anual(x))+' al año':'',periodo(x.periodicidad),x.proximo_vencimiento&&x.activo?'próximo vencimiento '+fmtF(x.proximo_vencimiento):''].filter(Boolean).map(esc).join(' · ')}</div></div></div>`).join(''):'<p class="note">Sin contratos.</p>'}</div>
-    <div class="card"><h3>Ofertas</h3>${ofs.length?`<div class="hist">${ofs.slice(0,15).map(o=>{const [k,t]=estOf(o);const cs=enCamp(o);return `<div data-of="${esc(o.id)}" style="cursor:pointer" title="Ver la oferta"><b>${esc(numOf(o))}</b> · ${fmtF(o.fecha)} · ${eur(o.base_imponible)} <span class="tag t-${k}">${esc(t)}</span>${cs.length?` <span class="tag t-ab">${esc(cs.join(', '))}</span>`:''}<div class="small muted">${esc((o.descripcion||'').slice(0,200))}</div></div>`}).join('')}</div>`:'<p class="note">Sin ofertas.</p>'}</div>
-    <div class="card"><h3>Campañas</h3>${camps.length?`<div class="hist">${camps.map(({d,c})=>`<div><b>${esc(c.nombre)}</b> <span class="muted small">${esc(c.codigo)}</span> · <span class="pill">${esc(d.estado)}</span></div>`).join('')}</div>`:'<p class="note">No está en ninguna campaña.</p>'}
+    <div class="card" data-ft="contratos"><h3>Ofertas</h3>${ofs.length?`<div class="hist">${ofs.slice(0,15).map(o=>{const [k,t]=estOf(o);const cs=enCamp(o);return `<div data-of="${esc(o.id)}" style="cursor:pointer" title="Ver la oferta"><b>${esc(numOf(o))}</b> · ${fmtF(o.fecha)} · ${eur(o.base_imponible)} <span class="tag t-${k}">${esc(t)}</span>${cs.length?` <span class="tag t-ab">${esc(cs.join(', '))}</span>`:''}<div class="small muted">${esc((o.descripcion||'').slice(0,200))}</div></div>`}).join('')}</div>`:'<p class="note">Sin ofertas.</p>'}</div>
+    <div class="card" data-ft="campanas"><h3>Campañas</h3>${camps.length?`<div class="hist">${camps.map(({d,c})=>`<div><b>${esc(c.nombre)}</b> <span class="muted small">${esc(c.codigo)}</span> · <span class="pill">${esc(d.estado)}</span></div>`).join('')}</div>`:'<p class="note">No está en ninguna campaña.</p>'}
       ${libres.length?`<div class="row"><select id="fcCamp">${opts(libres.map(c=>[c.id,c.nombre+' ('+c.codigo+')']),'','Añadir a una campaña…')}</select><button class="sec" id="fcAdd" style="flex:0 0 auto">Añadir</button></div>`:''}</div>`}
 function enlazarFichaExtra(emp,cod,nombre){const b=$('#fcAdd');if(!b)return;b.onclick=async()=>{const id=$('#fcCamp').value;if(!id){toast('Elige una campaña');return}const c=CAMPS.find(x=>x.id===id);
   const {data,error}=await sb.from('campana_destinos').insert({campana_id:id,tipo:'cliente',ref:dk(emp,cod),nombre,estado:'Pendiente',autor:ME}).select().single();
@@ -1171,6 +1189,17 @@ details.card[open]>*+*{margin-top:12px}
   .stack td select{min-width:130px}
   .card>table{display:block;overflow-x:auto;white-space:nowrap}
 }
+table.resumen{border:0;border-radius:0;min-width:480px}
+table.resumen th,table.resumen td{text-align:right;padding:9px 12px;vertical-align:top}
+table.resumen th:first-child,table.resumen tbody th{text-align:left}
+table.resumen thead th{background:none;border-bottom:1px solid var(--line)}
+table.resumen tbody th{font-weight:600;color:var(--ink);font-size:14px;background:none}
+table.resumen small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+table.resumen td b{font-weight:600}
+table.resumen tr.pend td,table.resumen tr.pend th{border-top:2px solid var(--line);border-bottom:0}
+.ftabs{margin:0;position:sticky;top:-18px;background:var(--bg);z-index:2;padding-top:4px;min-height:49px;overflow-y:hidden}
+[data-ft][hidden]{display:none!important}
+.ftabs button{padding:10px 13px}
 @media (prefers-reduced-motion:reduce){#side{transition:none}}
 </style>
 
