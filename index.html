@@ -1303,7 +1303,10 @@ table.resumen tbody th.dsel:hover{color:var(--acc)}
 .fres .mbars{height:105px}
 .fres .card{padding:14px 16px;gap:8px}
 @media (min-width:1180px){
-  .fres{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);align-items:start}
+  .fres{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+  .fres>.card:first-child{display:flex;flex-direction:column}
+  .fres>.card:first-child .mchart{flex:1;display:flex;flex-direction:column;max-height:340px}
+  .fres>.card:first-child .mbars{flex:1;height:auto;min-height:105px}
   .fres .resumen th,.fres .resumen td{padding:7px 10px}
   .fres table.resumen{min-width:0}
 }
