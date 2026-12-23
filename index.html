@@ -360,8 +360,8 @@ function renderKpis(){
 
 /* ---------- ficha ---------- */
 let OPEN=null;
-function openFicha(id){OPENO=null;OPEND=null;OPENC=null;OPEN=id;renderFicha();$('#drawer').classList.remove('hide')}
-function closeFicha(){OPEN=null;OPENC=null;OPENO=null;OPEND=null;OBACK=null;$('#drawer').classList.add('hide')}
+function openFicha(id){OPENO=null;OPEND=null;OPENDOC=null;OPENC=null;OPEN=id;renderFicha();$('#drawer').classList.remove('hide')}
+function closeFicha(){OPEN=null;OPENC=null;OPENO=null;OPEND=null;OBACK=null;OPENDOC=null;$('#drawer').classList.add('hide')}
 $('#drawer').addEventListener('click',e=>{if(e.target.id==='drawer')closeFicha()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(OPEN||OPENC))closeFicha()});
 function fld(k,label,type='text',extra=''){const r=E.get(OPEN);return `<label>${esc(label)}<input data-k="${k}" type="${type}" value="${esc(r[k]??'')}" ${extra}></label>`}
@@ -612,7 +612,7 @@ function renderClientes(){
 $('#tCli').addEventListener('click',e=>{const tr=e.target.closest('tr[data-ck]');if(tr)openCliente(CEMP,tr.dataset.ck)});
 
 let OPENC=null,CN=[],FTAB='resumen';
-async function openCliente(emp,cod){OPENO=null;OPEND=null;FTAB='resumen';if(DOCCLI!==dk(emp,cod)){DOCSEL=null;DOCCLI=dk(emp,cod)}OPENC={emp,cod};cargarDocs(emp,cod);OPEN=null;CN=[];renderCliente();$('#drawer').classList.remove('hide');
+async function openCliente(emp,cod){OPENO=null;OPEND=null;OPENDOC=null;FTAB='resumen';if(DOCCLI!==dk(emp,cod)){DOCSEL=null;DOCCLI=dk(emp,cod)}OPENC={emp,cod};cargarDocs(emp,cod);OPEN=null;CN=[];renderCliente();$('#drawer').classList.remove('hide');
   const {data}=await sb.from('crm_notas').select('*').eq('empresa',emp).eq('codigo',cod).order('fecha',{ascending:false});CN=data||[];if(OPENC&&OPENC.cod===cod)renderCliente()}
 async function guardarSeg(patch){const {emp,cod}=OPENC;const c=CC.find(x=>x.codigo===cod)||{};const s={...(CS.get(ck(emp,cod))||{}),...patch,empresa:emp,codigo:cod,nombre:c.razon_social||c.nombre||null};
   delete s.updated_at;CS.set(ck(emp,cod),s);const {error}=await sb.from('crm_seguimiento').upsert(s,{onConflict:'empresa,codigo'});toast(error?'No se pudo guardar':'Guardado');renderClientes()}
@@ -953,6 +953,30 @@ async function cargarDocs(emp,cod){const k=dk(emp,cod);if(k in DOCS)return;DOCS[
   let out=[],from=0;for(;;){const {data,error}=await sb.from('crm_documentos').select('*').eq('empresa',emp).eq('codigo_cliente',cod).order('fecha',{ascending:false}).range(from,from+999);
     if(error){DOCS[k]=null;console.warn(error);break}out=out.concat(data);if(data.length<1000){DOCS[k]=out;break}from+=1000}
   if(OPENC&&OPENC.emp===emp&&OPENC.cod===cod)renderCliente()}
+let OPENDOC=null;
+function openDoc(id,k){OPEN=null;OPENC=null;OPEND=null;OPENO=null;OPENDOC={id,k};renderDoc();$('#drawer').classList.remove('hide');$('#panel').scrollTop=0}
+function renderDoc(){const {id,k}=OPENDOC;const D=Array.isArray(DOCS[k])?DOCS[k]:[];const d=D.find(x=>x.id===id);if(!d){closeFicha();return}
+  const [emp,cod]=k.split('|');const cl=cliDe(emp,cod)||{};const fac=d.tipo==='factura';
+  const lin=d.lineas||[];const rec=fac?D.filter(x=>x.tipo==='recibo'&&x.referencia===d.numero):[];
+  const albs=fac?D.filter(x=>x.tipo==='albaran'&&x.referencia===d.numero):[];
+  const facDeAlb=!fac&&d.referencia?D.find(x=>x.tipo==='factura'&&x.numero===d.referencia):null;
+  const [ek,et]=fac?estadoFactura(D,d.numero):[d.estado==='Facturado'?'ok':'sin',d.estado||''];
+  const n=v=>v==null?'':(+v).toLocaleString('es-ES',{maximumFractionDigits:2});
+  const e2=v=>v==null?'':(+v).toLocaleString('es-ES',{style:'currency',currency:'EUR',useGrouping:'always'});
+  const conAlb=lin.some(l=>l.albaran);
+  $('#panel').innerHTML=`<div class="row" style="align-items:start"><div style="flex:5"><h2>${fac?'Factura':'Albarán'} ${esc(numDoc(d.numero))}</h2><div class="muted small">${fmtF(d.fecha)} · ${esc(cl.razon_social||cl.nombre||'Cliente '+cod)}</div></div>${OBACK?'<button class="sec" id="dVolver" style="flex:0 0 auto">← Volver</button>':''}<button class="sec" id="cerrar" style="flex:0 0 auto">Cerrar</button></div>
+  <div><span class="tag t-${ek}">${esc(et)}</span></div>
+  <div class="card"><div class="ckpis" style="margin:0"><div><b>${eur2(d.base_imponible)}</b><span>base imponible</span></div>${d.total!=null?`<div><b>${eur2(d.total)}</b><span>total con impuestos</span></div>`:''}<div><b>${lin.length}</b><span>líneas</span></div></div>
+    ${facDeAlb?`<p class="note">Facturado en la factura <a href="#" data-docid="${esc(facDeAlb.id)}" data-dock="${esc(k)}">${esc(numDoc(facDeAlb.numero))}</a></p>`:d.referencia&&!fac?`<p class="note">Facturado en la factura ${esc(numDoc(d.referencia))}</p>`:''}
+    ${albs.length?`<p class="note">Albaranes: ${albs.map(a=>`<a href="#" data-docid="${esc(a.id)}" data-dock="${esc(k)}">${esc(numDoc(a.numero))}</a>`).join(', ')}</p>`:''}</div>
+  <div class="card"><h3>Líneas</h3>${lin.length?`<div style="overflow-x:auto"><table class="stack"><thead><tr>${conAlb?'<th>Albarán</th>':''}<th>Artículo</th><th>Descripción</th><th class="r">Uds.</th><th class="r">Precio</th><th class="r">Dto.</th><th class="r">Importe</th></tr></thead><tbody>${lin.map(l=>`<tr style="cursor:default">${conAlb?`<td class="small">${esc(l.albaran?numDoc(l.albaran):'')}</td>`:''}<td class="small">${esc(l.articulo||'')}</td><td>${esc(l.descripcion||'')}${l.linea&&l.linea!==l.descripcion?`<div class="small muted">${esc(l.linea)}</div>`:''}</td><td class="r">${n(l.unidades)}</td><td class="r">${e2(l.precio)}</td><td class="r">${l.descuento?n(l.descuento)+' %':''}</td><td class="r">${e2(l.importe)}</td></tr>`).join('')}</tbody></table></div>`:`<p class="note">${fac?'Esta factura no tiene líneas sincronizadas (no tiene albaranes asociados o aún no se han sincronizado).':'Este albarán no tiene líneas sincronizadas todavía.'}</p>`}</div>
+  ${fac?`<div class="card"><h3>Recibos</h3>${rec.length?`<div style="overflow-x:auto"><table class="stack"><thead><tr><th>Vencimiento</th><th class="r">Importe</th><th>Estado</th><th>Cobrado el</th></tr></thead><tbody>${rec.map(r=>`<tr style="cursor:default"><td>${fmtF(r.vencimiento)}</td><td class="r">${eur2(r.total)}</td><td><span class="tag ${r.estado==='Cobrado'?'t-ok':r.estado==='Pendiente'?'t-ab':'t-baja'}">${esc(r.estado)}</span></td><td>${fmtF(r.fecha_cobro)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">Sin recibos.</p>'}</div>`:''}
+  <p class="note">Los datos vienen de EXIT y se actualizan solos.</p>`;
+  $('#cerrar').onclick=closeFicha;
+  const vb=$('#dVolver');if(vb)vb.onclick=async()=>{const b=OBACK;OBACK=null;OPENDOC=null;if(b&&b.cli){await openCliente(b.cli.emp,b.cli.cod);FTAB=b.ft||'resumen';renderCliente()}else closeFicha()};
+}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-docid]');if(!r||e.target.closest('button,select,input'))return;e.preventDefault();
+  if(OPENC)OBACK={cli:{...OPENC},ft:FTAB};openDoc(r.dataset.docid,r.dataset.dock)});
 function estadoFactura(D,num){const r=D.filter(d=>d.tipo==='recibo'&&d.referencia===num);if(!r.length)return ['no','Sin recibos'];
   if(r.every(d=>d.estado==='Cobrado'))return ['ok','Cobrada'];if(r.some(d=>d.estado==='Vencido'||d.estado==='Impagado'))return ['baja','Vencida'];return ['ab','Pendiente']}
 function listaDocs(c){if(!DOCSEL)return '';const {tipo,p}=DOCSEL;
@@ -974,7 +998,8 @@ function listaDocs(c){if(!DOCSEL)return '';const {tipo,p}=DOCSEL;
     cols=[['Factura',d=>`<b>${esc(numDoc(d.referencia))}</b>`],['Fecha factura',d=>fmtF(d.fecha)],['Vencimiento',d=>fmtF(d.vencimiento)],['Importe',d=>eur2(d.total),'r'],[tipo==='cobrado'?'Cobrado el':'Estado',d=>tipo==='cobrado'?fmtF(d.fecha_cobro):`<span class="tag ${d.estado==='Pendiente'?'t-ab':'t-baja'}">${esc(d.estado)}</span>`]]}
   lista.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
   const tot=sumF(lista,campo);
-  return `<div class="docs">${cab}${lista.length?`${tabla(lista,cols)}<p class="note">${nDocs(lista.length)} · ${eur2(tot)}${tipo==='factura'?' con impuestos · '+eur2(sumF(lista,'base_imponible'))+' de base imponible':''}</p>`:'<p class="muted">No hay documentos en este periodo.</p>'}</div>`}
+  const k=dk(c.empresa,c.codigo);const abre=d=>{const id=d.tipo==='recibo'?(D.find(x=>x.tipo==='factura'&&x.numero===d.referencia)||{}).id:d.id;return id?` data-docid="${esc(id)}" data-dock="${esc(k)}" title="Ver el detalle"`:' style="cursor:default"'};
+  return `<div class="docs">${cab}${lista.length?`${tabla(lista,cols,abre)}<p class="note">${nDocs(lista.length)} · ${eur2(tot)}${tipo==='factura'?' con impuestos · '+eur2(sumF(lista,'base_imponible'))+' de base imponible':''}</p>`:'<p class="muted">No hay documentos en este periodo.</p>'}</div>`}
 let RANIO=String(new Date().getFullYear());
 function resumenCliente(c){const r=c.resumen||{};const A=r.anios||{};
   const ofs=OFS.filter(o=>o.tipo==='cliente'&&o.empresa===c.empresa&&o.codigo_cliente===c.codigo);
@@ -1016,7 +1041,7 @@ function enlazarFichaExtra(emp,cod,nombre){const b=$('#fcAdd');if(!b)return;b.on
 /* ficha de una oferta y lista de todas las ofertas */
 let OPENO=null,OPEND=null,OBACK=null,opage=0;
 /* un cliente dentro de una campaña: su estado en la campaña y sus ofertas para marcar */
-function openDestino(cid,tipo,ref){OPEN=null;OPENC=null;OPENO=null;OPEND={cid,tipo,ref};renderDestino();$('#drawer').classList.remove('hide')}
+function openDestino(cid,tipo,ref){OPEN=null;OPENC=null;OPENO=null;OPENDOC=null;OPEND={cid,tipo,ref};renderDestino();$('#drawer').classList.remove('hide')}
 function renderDestino(){const {cid,tipo,ref}=OPEND;const c=CAMPS.find(x=>x.id===cid);const d=CD.find(x=>x.campana_id===cid&&x.tipo===tipo&&x.ref===ref);if(!c||!d){closeFicha();return}
   const i=infoDest(d);const [em,co]=ref.split('|');const emp=+em;
   const ligadas=new Set(ofertasDe(c).map(o=>o.id));const dec=new Map(CO.filter(x=>x.campana_id===cid).map(x=>[x.oferta_id,x.decision]));
@@ -1043,7 +1068,7 @@ function renderDestino(){const {cid,tipo,ref}=OPEND;const c=CAMPS.find(x=>x.id==
   const fb=$('#ddFicha');if(fb)fb.onclick=()=>{OPEND=null;abrirCliente(emp,co)};
 }
 const campsDeOferta=o=>CAMPS.filter(c=>ofertasDe(c).some(x=>x.id===o.id));
-function openOferta(id){OPEN=null;OPENC=null;OPEND=null;OPENO=id;renderOferta();$('#drawer').classList.remove('hide')}
+function openOferta(id){OPEN=null;OPENC=null;OPEND=null;OPENDOC=null;OPENO=id;renderOferta();$('#drawer').classList.remove('hide')}
 function renderOferta(){const o=OFS.find(x=>x.id===OPENO);if(!o){closeFicha();return}const [k,t]=estOf(o);const cs=campsDeOferta(o);
   const libres=CAMPS.filter(c=>campEmp(c)===o.empresa&&c.estado!=='Cerrada'&&!cs.some(x=>x.id===c.id));const lin=o.lineas||[];
   $('#panel').innerHTML=`<div class="row" style="align-items:start"><div style="flex:5"><h2>Oferta ${esc(numOf(o))}</h2><div class="muted small">${fmtF(o.fecha)} · empresa ${esc(o.empresa)}${o.version?' · versión '+esc(o.version):''}${o.usuario?' · hecha por '+esc(o.usuario):''}</div></div>${OBACK?'<button class="sec" id="oVolver" style="flex:0 0 auto">← Volver</button>':''}<button class="sec" id="cerrar" style="flex:0 0 auto">Cerrar</button></div>
@@ -1072,6 +1097,7 @@ function route(){const v=cur();document.querySelectorAll('.view').forEach(s=>s.c
 window.addEventListener('hashchange',route);
 function renderAll(live){renderKpis();{const v=cur();$('#pageSub').textContent=(v==='campanas'||v==='clientes')&&CEMP!=null&&CE.length?nomEmp(CEMP):'';}try{marcaNav()}catch{};const v=cur();$('#kpis').classList.toggle('hide',v==='clientes'||v==='campanas');
   if(v==='clientes')renderClientes();else if(v==='campanas')renderCampanas(live);else if(v==='empresas')renderEmp();else if(v==='agenda')renderAgenda();else if(v==='email')renderEmail();else if(v==='resultados')renderRes();else renderAjustes();
+  if(OPENDOC){if(!live||!$("#panel").contains(document.activeElement))renderDoc();return}
   if(OPEND){if(!live||!$("#panel").contains(document.activeElement))renderDestino();return}
   if(OPENO&&!OPEN&&!OPENC){if(!live||!$("#panel").contains(document.activeElement))renderOferta();return}
   if(OPENC&&!OPEN){if(!live||!$('#panel').contains(document.activeElement))renderCliente();return}
