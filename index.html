@@ -68,7 +68,7 @@ main{max-width:1240px;margin:auto;padding:18px 16px 60px}
 <div id="app" class="hide">
 <aside id="side">
   <div class="brand"><span class="mark">CRM</span><span class="org">Grupo NTI</span></div>
-  <label class="empsel hide">Empresa<select id="gEmp"></select></label>
+  <div class="empsel hide" role="group" aria-label="Empresa"><span>Empresa</span><div id="gEmpList"></div><select id="gEmp" hidden></select></div>
   <nav id="nav" aria-label="Secciones"><a href="#campanas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a3 3 0 0 1 0 6"/><path d="M18 6a7 7 0 0 1 0 12"/></svg><span class="lbl">Campañas</span><span class="nb" data-nb="campanas"></span></a><a href="#clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3"/></svg><span class="lbl">Clientes de EXIT</span></a><a href="#empresas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".5"/></svg><span class="lbl">Prospectos</span></a><a href="#agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="lbl">Agenda</span></a><a href="#email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="lbl">Email y formulario</span></a><a href="#resultados"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M11 20V5M17 20v-6M3 20h18"/></svg><span class="lbl">Resultados</span></a><a href="#ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="lbl">Ajustes</span></a></nav>
   <div class="me"><span id="who"></span><button id="logout">Salir</button></div>
 </aside>
@@ -571,9 +571,11 @@ async function loadCRM(){
   let pref=null;try{pref=localStorage.getItem('crm-empresa')}catch{}
   CEMP=CE.some(e=>String(e.empresa)===pref)?+pref:(CE[0]||{}).empresa??null;
   $('#cEmp').innerHTML=CE.map(e=>`<option value="${esc(e.empresa)}"${e.empresa===CEMP?' selected':''}>${esc(e.empresa)} · ${esc(e.nombre||'Empresa '+e.empresa)} (${esc(e.clientes)} clientes)</option>`).join('');
-  $('#gEmp').innerHTML=CE.map(e=>`<option value="${esc(e.empresa)}"${e.empresa===CEMP?' selected':''}>${esc(e.nombre||'Empresa '+e.empresa)}</option>`).join('');$('#gEmp').closest('label').classList.toggle('hide',CE.length<2);
+  $('#gEmp').innerHTML=CE.map(e=>`<option value="${esc(e.empresa)}"${e.empresa===CEMP?' selected':''}>${esc(e.nombre||'Empresa '+e.empresa)}</option>`).join('');$('#gEmp').closest('.empsel').classList.toggle('hide',CE.length<2);pintaEmpresas();
   if(CEMP!==null)await loadClientes();
 }
+function pintaEmpresas(){$('#gEmpList').innerHTML=CE.map(e=>`<button type="button" data-gemp="${esc(e.empresa)}" aria-pressed="${e.empresa===CEMP}" class="${e.empresa===CEMP?'on':''}">${esc(e.nombre||'Empresa '+e.empresa)}</button>`).join('');
+  $('#gEmpList').querySelectorAll('[data-gemp]').forEach(b=>b.onclick=()=>{if(+b.dataset.gemp===CEMP)return;document.body.classList.remove('sideopen');cambiarEmpresa(b.dataset.gemp).then(pintaEmpresas);pintaEmpresas()})}
 $('#gEmp').addEventListener('change',e=>{document.body.classList.remove('sideopen');cambiarEmpresa(e.target.value)});
 $('#tbMas').addEventListener('click',()=>document.body.classList.toggle('sideopen'));
 $('#scrim').addEventListener('click',()=>document.body.classList.remove('sideopen'));
@@ -707,7 +709,7 @@ const deEmp=c=>c.empresa==null||c.empresa===CEMP;          // campañas de la em
 const campEmp=c=>c.empresa??CEMP;
 const nomEmp=e=>{const x=CE.find(y=>y.empresa===e);return x?(x.nombre||'Empresa '+e):'Empresa '+e};
 function selEmpresa(id){return '';return CE.length>1?`<select id="${id}" aria-label="Empresa" style="flex:2 1 240px">${CE.map(e=>`<option value="${esc(e.empresa)}"${e.empresa===CEMP?' selected':''}>${esc(e.empresa)} · ${esc(e.nombre||'Empresa '+e.empresa)}</option>`).join('')}</select>`:''}
-async function cambiarEmpresa(v){CEMP=+v;try{localStorage.setItem('crm-empresa',CEMP)}catch{};CAMP=null;$('#cEmp').value=String(CEMP);$('#gEmp').value=String(CEMP);await loadClientes()}
+async function cambiarEmpresa(v){CEMP=+v;try{localStorage.setItem('crm-empresa',CEMP)}catch{};CAMP=null;$('#cEmp').value=String(CEMP);$('#gEmp').value=String(CEMP);pintaEmpresas();await loadClientes()}
 function porRevisar(c,ligadas){ligadas=ligadas||new Set(ofertasDe(c).map(o=>o.id));const dec=new Set(CO.filter(x=>x.campana_id===c.id).map(x=>x.oferta_id));
   const dests=new Set(CD.filter(d=>d.campana_id===c.id&&d.tipo==='cliente').map(d=>d.ref));const ini=c.fecha_inicio||String(c.created_at||'').slice(0,10),fin=c.fecha_fin||hoy();
   return OFS.filter(o=>o.empresa===campEmp(c)&&!ligadas.has(o.id)&&!dec.has(o.id)&&o.tipo==='cliente'&&dests.has(dk(o.empresa,o.codigo_cliente))&&o.fecha&&o.fecha>=ini&&o.fecha<=fin).sort((a,b)=>b.fecha.localeCompare(a.fecha))}
@@ -1132,7 +1134,13 @@ a{color:var(--acc)}
 .brand .mark{font-weight:700;font-size:21px;color:#fff;letter-spacing:.03em}
 .brand .org{font-size:13px;color:#8EA2BB}
 .empsel{display:grid;gap:5px;font-size:12.5px;color:#8EA2BB;padding:0 6px}
-.empsel select{background:#1B3150;border-color:#2B4668;color:#fff;font-size:14px;padding:8px 10px}
+.empsel{gap:4px}
+#gEmpList{display:grid;gap:2px}
+#gEmpList button{background:none;border:0;border-radius:6px;color:#C3CFDE;text-align:left;font-weight:500;font-size:13px;line-height:1.3;padding:6px 8px 6px 22px;min-height:0;position:relative;white-space:normal}
+#gEmpList button::before{content:'';position:absolute;left:7px;top:11px;width:7px;height:7px;border-radius:50%;border:1.5px solid #5D7491}
+#gEmpList button:hover{background:#1B3150;color:#fff}
+#gEmpList button.on{background:#1B3150;color:#fff;font-weight:600}
+#gEmpList button.on::before{background:#5FB4DA;border-color:#5FB4DA}
 #nav{display:grid;gap:2px;padding:0;margin:0;max-width:none;overflow:visible}
 #nav a{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:7px;color:#C3CFDE;font-weight:500;font-size:14.5px;text-decoration:none;white-space:normal;flex:none}
 #nav a svg{width:19px;height:19px;flex:none;opacity:.75}
