@@ -747,12 +747,13 @@ function tabDestinos(c,s){const el=$('#campTab');
   if(s.d.some(d=>d.tipo==='cliente')&&!ALLC){el.innerHTML='<p class="muted">Cargando clientes…</p>';loadAllClientes().then(()=>{if(CAMP===c.id&&CTAB==='destinos')renderCampanas()});return}
   const ofCli={};for(const o of s.of){const k=dk(o.empresa,o.codigo_cliente);(ofCli[k]=ofCli[k]||[]).push(o)}
   el.innerHTML=`<div class="bar"><input class="grow" id="dq" placeholder="Buscar destinatario"><select id="dest">${opts(ESTADOS_D,'','Todos los estados')}</select><select id="dtip">${opts([['cliente','Clientes EXIT'],['prospecto','Prospectos']],'','Todos')}</select>
-    <button class="sec" id="dCsvM" style="flex:0 0 auto">CSV para email</button><button class="sec" id="dCsvT" style="flex:0 0 auto">CSV para llamar</button></div>
+    <button class="sec" id="dCsvM" style="flex:0 0 auto">CSV para email</button><button class="sec" id="dCsvT" style="flex:0 0 auto">CSV para llamar</button><button class="sec" id="dBorrar" style="flex:0 0 auto">Quitar todos</button></div>
     <div class="small muted" id="dCount" style="margin-bottom:8px"></div><div style="overflow-x:auto"><table class="stack"><thead><tr><th>Destinatario</th><th class="c-hide">Contrato activo</th><th>Ofertas en la campaña</th><th>Estado</th><th></th></tr></thead><tbody id="tDest"></tbody></table></div>
     <p class="note" style="margin-top:8px">«CSV para email» solo incluye a quien se puede escribir: clientes con email que no se han dado de baja de publicidad en EXIT y prospectos con consentimiento.</p>`;
+  let ultimos=[];
   const pinta=()=>{const q=norm($('#dq').value),fe=$('#dest').value,ft=$('#dtip').value;
     const rows=s.d.map(d=>({d,i:infoDest(d)})).filter(({d,i})=>(!fe||d.estado===fe)&&(!ft||d.tipo===ft)&&(!q||norm(i.nombre+' '+i.sub).includes(q))).sort((a,b)=>a.i.nombre.localeCompare(b.i.nombre,'es'));
-    $('#dCount').textContent=rows.length+' destinatarios';
+    ultimos=rows;$('#dCount').textContent=rows.length+' destinatarios';const db=$('#dBorrar');delete db.dataset.ok;db.disabled=!rows.length;db.style.opacity=rows.length?1:.5;db.textContent=rows.length===s.d.length?'Quitar todos':'Quitar los '+rows.length+' mostrados';
     $('#tDest').innerHTML=rows.map(({d,i})=>{const of=d.tipo==='cliente'?ofCli[d.ref]||[]:[];const k=esc(d.tipo+'¦'+d.ref);
       return `<tr data-dk="${k}"><td><a href="#" data-open="${k}"><b>${esc(i.nombre)}</b></a><div class="small muted">${esc(i.sub)}</div></td><td class="c-hide small">${i.ctr.map(x=>esc(x.tipo||x.descripcion||'Contrato '+x.numero)).join('<br>')||'<span class="muted">—</span>'}</td><td>${of.length?`${of.length} · ${eur(sumF(of,'base_imponible'))}${of.some(acept)?' <span class="tag t-ok">aceptada</span>':''}`:'<span class="muted">—</span>'}</td>
         <td><select data-dest="${k}" style="min-width:120px" aria-label="Estado de ${esc(i.nombre)}">${opts(ESTADOS_D,d.estado)}</select></td><td><button class="sec small" data-dquita="${k}" style="min-height:32px;padding:2px 10px">Quitar</button></td></tr>`}).join('')||`<tr><td colspan="5" class="muted">${s.n?'Ninguno con estos filtros.':'La campaña aún no tiene destinatarios: añádelos en «Añadir destinatarios».'}</td></tr>`;
@@ -763,7 +764,14 @@ function tabDestinos(c,s){const el=$('#campTab');
     $('#tDest').querySelectorAll('[data-dquita]').forEach(b=>b.onclick=async()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Seguro?';return}const d=find(b.dataset.dquita);
       const {error}=await sb.from('campana_destinos').delete().match({campana_id:c.id,tipo:d.tipo,ref:d.ref});if(error){toast('No se pudo quitar');return}CD=CD.filter(x=>x!==d);renderCampanas()});
     return rows};
-  ['#dq','#dest','#dtip'].forEach(x=>$(x).addEventListener('input',pinta));let rows=pinta();
+  ['#dq','#dest','#dtip'].forEach(x=>$(x).addEventListener('input',pinta));pinta();
+  $('#dBorrar').onclick=async()=>{const b=$('#dBorrar');const r=ultimos;if(!r.length)return;
+    if(!b.dataset.ok){b.dataset.ok=1;b.textContent=`Pulsa otra vez para quitar ${r.length} de la campaña`;b.classList.remove('sec');b.classList.add('acc');return}
+    b.disabled=true;b.textContent='Quitando…';const quitar=r.map(x=>x.d);let ok=true;
+    for(const tipo of ['cliente','prospecto']){const refs=quitar.filter(d=>d.tipo===tipo).map(d=>d.ref);
+      for(let i=0;i<refs.length;i+=200){const {error}=await sb.from('campana_destinos').delete().eq('campana_id',c.id).eq('tipo',tipo).in('ref',refs.slice(i,i+200));if(error){ok=false;console.error(error)}}}
+    if(!ok){toast('No se pudieron quitar todos');await loadCampanas();return}
+    const fuera=new Set(quitar);CD=CD.filter(x=>!fuera.has(x));toast(quitar.length+' quitados de la campaña');renderCampanas()};
   $('#dCsvM').onclick=()=>{const ok=pinta().filter(({i})=>i.apto);if(!ok.length){toast('Ningún destinatario apto para email');return}
     download(`${c.codigo}-email.csv`,[['empresa','email','contacto','telefono','tipo','estado'],...ok.map(({d,i})=>[i.nombre,i.email,i.contacto||'',i.tel||'',d.tipo,d.estado])]);toast(ok.length+' destinatarios exportados')};
   $('#dCsvT').onclick=()=>{const r=pinta();download(`${c.codigo}-llamadas.csv`,[['empresa','telefono','contacto','email','tipo','estado','datos'],...r.map(({d,i})=>[i.nombre,i.tel||'',i.contacto||'',i.email||'',d.tipo,d.estado,i.sub])])};
