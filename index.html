@@ -627,7 +627,8 @@ function renderCliente(){
   <div>${avisos(c).map(([k,t])=>`<span class="tag t-${k}">${esc(t)}</span>`).join('')}</div>
   <div class="subtabs ftabs" role="tablist">${[['resumen','Resumen'],['seguimiento','Seguimiento'],['actividad','Llamadas y visitas'+(CN.length?' ('+CN.length+')':'')],['contratos','Contratos y ofertas'],['campanas','Campañas'],['datos','Datos']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${FTAB===k}" data-ftab="${k}">${esc(l)}</button>`).join('')}</div>
   <div class="fres" data-ft="resumen"><div class="card" data-ft="resumen"><div class="ckpis kcomp" style="margin:0"><div><b>${eur2(c.ventas_anio)}</b><span>este año · ${esc(c.facturas_anio)} facturas</span></div><div><b>${eur2(c.ventas_mismo_periodo_anterior)}</b><span>mismo periodo año anterior <span class="${c.ventas_anio>=c.ventas_mismo_periodo_anterior?'up':'down'}">${esc(variacion(c.ventas_anio,c.ventas_mismo_periodo_anterior))}</span></span></div><div><b>${eur2(c.ventas_anio_anterior)}</b><span>todo el año anterior</span></div><div><b class="${c.vencido>0?'down':''}">${eur2(c.pendiente_cobro)}</b><span>pendiente de cobro${c.vencido>0?` · ${eur2(c.vencido)} vencido`:''}</span></div></div>
-    <div class="mchart" role="img" aria-label="Ventas por mes de ${+RANIO-1} y ${RANIO}">
+    <div class="mley"><span class="ant">${+RANIO-1}</span><span class="act">${RANIO}</span></div>
+      <div class="mchart" role="img" aria-label="Ventas por mes de ${+RANIO-1} y ${RANIO}">
       <div class="mbars">${meses.map(k=>{const v=+m[k]||0;return `<div class="${k.startsWith(curY)?'cur':''}" style="height:${(v/mx*100).toFixed(1)}%" title="${esc(nomMes(k))}: ${esc(eur2(v))}">${v?`<span>${esc(compacto(v))}</span>`:''}</div>`}).join('')}</div>
       <div class="mmeses">${meses.map(k=>`<span class="${k.endsWith('-01')?'ene':''}">${esc(MES_INI[+k.slice(5)-1])}${k.endsWith('-01')||k===meses[0]?`<b>${esc(k.slice(0,4))}</b>`:''}</span>`).join('')}</div></div>
     <p class="note" style="margin:0">Ventas por mes de ${+RANIO-1} y ${RANIO} (base imponible). Cambia el año en el resumen comercial.</p>
@@ -1199,7 +1200,10 @@ tbody tr:hover{background:#F4F8FB}
 .br .t i.a{background:var(--ok)}
 .mchart{display:grid;gap:4px}
 .mbars{height:130px;padding-top:18px;gap:4px}
-.mbars div{background:#A9C9DB;border-radius:2px 2px 0 0}
+.mbars div{background:#E0A43A;border-radius:2px 2px 0 0}
+.mley{display:flex;gap:16px;font-size:12.5px;color:var(--mute);justify-content:flex-end}
+.mley span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.mley .ant::before{background:#E0A43A}.mley .act::before{background:var(--acc)}
 .mbars div span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:2px;font-size:10.5px;color:var(--mute);white-space:nowrap;font-weight:500}
 .mmeses{display:flex;gap:4px;font-size:11.5px;color:var(--mute);text-align:center;line-height:1.2}
 .mmeses span{flex:1;min-width:0}
