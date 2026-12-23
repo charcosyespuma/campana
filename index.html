@@ -70,7 +70,7 @@ main{max-width:1240px;margin:auto;padding:18px 16px 60px}
   <div class="top"><h1>CRM</h1><span class="who" id="who"></span><button id="logout">Salir</button></div>
   <div class="kpis" id="kpis"></div>
   <nav id="nav">
-    <a href="#clientes">Clientes EXIT</a><a href="#campanas">Campañas</a><a href="#empresas">Prospectos</a><a href="#agenda">Agenda</a><a href="#email">Email y formulario</a><a href="#resultados">Resultados</a><a href="#ajustes">Ajustes</a>
+    <a href="#campanas">Campañas</a><a href="#clientes">Clientes EXIT</a><a href="#empresas">Prospectos</a><a href="#agenda">Agenda</a><a href="#email">Email y formulario</a><a href="#resultados">Resultados</a><a href="#ajustes">Ajustes</a>
   </nav>
 </header>
 <main>
@@ -982,7 +982,7 @@ document.addEventListener('click',e=>{const r=e.target.closest('[data-of]');if(!
 
 /* ---------- vistas ---------- */
 const VISTAS=['clientes','campanas','empresas','agenda','email','resultados','ajustes'];
-function cur(){const h=location.hash.slice(1);return VISTAS.includes(h)?h:'clientes'}
+function cur(){const h=location.hash.slice(1);return VISTAS.includes(h)?h:'campanas'}
 function route(){const v=cur();document.querySelectorAll('.view').forEach(s=>s.classList.toggle('hide',s.id!=='v-'+v));document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));renderAll()}
 window.addEventListener('hashchange',route);
 function renderAll(live){renderKpis();try{marcaNav()}catch{};const v=cur();$('#kpis').classList.toggle('hide',v==='clientes'||v==='campanas');
