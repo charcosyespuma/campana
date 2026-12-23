@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Campaña ERP</title>
+<title>Gestión de Campañas Comerciales</title>
 <meta name="theme-color" content="#06222e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -39,8 +39,8 @@ a{color:var(--acc2)}
 </style>
 <section id="login" class="hide">
   <form id="loginForm">
-    <h1>Campaña ERP</h1>
-    <p class="muted" style="margin:0">Distribución y comercio · provincia de Las Palmas</p>
+    <h1>Gestión de Campañas Comerciales</h1>
+    <p class="muted" style="margin:0">Clientes, campañas y ofertas</p>
     <label>Email<input id="lEmail" name="email" type="email" autocomplete="username" required></label>
     <label>Contraseña<input id="lPass" name="password" type="password" autocomplete="current-password" required></label>
     <button type="submit">Entrar</button>
@@ -53,6 +53,7 @@ a{color:var(--acc2)}
 header{background:#06222e;color:#e4f3f8}
 .top{max-width:1240px;margin:auto;padding:14px 16px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .top h1{font-size:26px;flex:1}
+@media(max-width:600px){.top h1{font-size:19px}}
 .top .who{font-size:13px;color:#9dbcc8}
 .top button{background:transparent;color:#e4f3f8;border:1px solid #1d4b5d;min-height:36px;padding:6px 10px}
 .kpis{max-width:1240px;margin:auto;padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
@@ -66,7 +67,7 @@ main{max-width:1240px;margin:auto;padding:18px 16px 60px}
 </style>
 <div id="app" class="hide">
 <header>
-  <div class="top"><h1>Campaña ERP</h1><span class="who" id="who"></span><button id="logout">Salir</button></div>
+  <div class="top"><h1>Gestión de Campañas Comerciales</h1><span class="who" id="who"></span><button id="logout">Salir</button></div>
   <div class="kpis" id="kpis"></div>
   <nav id="nav">
     <a href="#clientes">Clientes EXIT</a><a href="#campanas">Campañas</a><a href="#empresas">Prospectos</a><a href="#agenda">Agenda</a><a href="#email">Email y formulario</a><a href="#resultados">Resultados</a><a href="#ajustes">Ajustes</a>

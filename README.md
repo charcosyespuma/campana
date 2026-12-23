@@ -1,4 +1,4 @@
-# Campaña ERP
+# Gestión de Campañas Comerciales
 
 Seguimiento de la campaña comercial del ERP: empresas, llamadas, agenda, envíos de email, formulario y resultados.
 
