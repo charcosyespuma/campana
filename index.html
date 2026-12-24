@@ -644,6 +644,7 @@ async function guardarSeg(patch){const {emp,cod}=OPENC;const c=CC.find(x=>x.codi
 function renderCliente(){
   const {emp,cod}=OPENC;const c=CC.find(x=>x.codigo===cod);if(!c){closeFicha();return}
   const s=CS.get(ck(emp,cod))||{};const m=c.ventas_mensuales||{};
+  const resumen=resumenCliente(c); // antes del gráfico: puede ajustar RANIO
   const meses=[];for(const yy of [+RANIO-1,+RANIO])for(let mm=1;mm<=12;mm++)meses.push(yy+'-'+String(mm).padStart(2,'0'));
   const mx=Math.max(1,...meses.map(k=>+m[k]||0));const curY=String(RANIO);
   const f=(k,l,t='text',x='')=>`<label>${esc(l)}<input data-s="${k}" type="${t}" value="${esc(s[k]??'')}" ${x}></label>`;
@@ -651,13 +652,13 @@ function renderCliente(){
   <div class="row" style="align-items:start"><div style="flex:5"><h2>${esc(c.razon_social||c.nombre||c.codigo)}</h2><div class="muted small">Cliente ${esc(c.codigo)} · empresa ${esc(emp)}${c.cif?' · CIF '+esc(c.cif):''}${c.fecha_alta?' · alta '+fmtF(c.fecha_alta):''}</div></div><button class="sec" id="cerrar" style="flex:0 0 auto">Cerrar</button></div>
   <div>${avisos(c).map(([k,t])=>`<span class="tag t-${k}">${esc(t)}</span>`).join('')}</div>
   <div class="subtabs ftabs" role="tablist">${[['resumen','Resumen'],['seguimiento','Seguimiento'],['actividad','Llamadas y visitas'+(CN.length?' ('+CN.length+')':'')],['contratos','Contratos y ofertas'],['campanas','Campañas'],['datos','Datos']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${FTAB===k}" data-ftab="${k}">${esc(l)}</button>`).join('')}</div>
-  <div class="fres" data-ft="resumen"><div class="card" data-ft="resumen"><div class="ckpis kcomp" style="margin:0"><div><b>${eur2(c.ventas_anio)}</b><span>este año · ${esc(c.facturas_anio)} facturas</span></div><div><b>${eur2(c.ventas_mismo_periodo_anterior)}</b><span>mismo periodo año anterior <span class="${c.ventas_anio>=c.ventas_mismo_periodo_anterior?'up':'down'}">${esc(variacion(c.ventas_anio,c.ventas_mismo_periodo_anterior))}</span></span></div><div><b>${eur2(c.ventas_anio_anterior)}</b><span>todo el año anterior</span></div><div><b class="${c.vencido>0?'down':''}">${eur2(c.pendiente_cobro)}</b><span>pendiente de cobro${c.vencido>0?` · ${eur2(c.vencido)} vencido`:''}</span></div></div>
+  <div class="fres" data-ft="resumen">${resumen}
+    <div class="card fventas" data-ft="resumen"><div class="ckpis kcomp" style="margin:0"><div><b>${eur2(c.ventas_anio)}</b><span>este año · ${esc(c.facturas_anio)} facturas</span></div><div><b>${eur2(c.ventas_mismo_periodo_anterior)}</b><span>mismo periodo año anterior <span class="${c.ventas_anio>=c.ventas_mismo_periodo_anterior?'up':'down'}">${esc(variacion(c.ventas_anio,c.ventas_mismo_periodo_anterior))}</span></span></div><div><b>${eur2(c.ventas_anio_anterior)}</b><span>todo el año anterior</span></div><div><b class="${c.vencido>0?'down':''}">${eur2(c.pendiente_cobro)}</b><span>pendiente de cobro${c.vencido>0?` · ${eur2(c.vencido)} vencido`:''}</span></div></div>
     <div class="mchart" role="img" aria-label="Ventas por mes de ${+RANIO-1} y ${RANIO}">
       <div class="mbars">${meses.map(k=>{const v=+m[k]||0;return `<div class="${k.startsWith(curY)?'cur':'ant'}" style="height:${(v/mx*100).toFixed(1)}%;--c:${MES_COLOR[+k.slice(5)-1]}" title="${esc(nomMes(k))}: ${esc(eur2(v))}">${v?`<span>${esc(compacto(v))}</span>`:''}</div>`}).join('')}</div>
       <div class="mmeses">${meses.map(k=>`<span class="${k.endsWith('-01')?'ene':''}">${esc(MES_INI[+k.slice(5)-1])}${k.endsWith('-01')||k===meses[0]?`<b>${esc(k.slice(0,4))}</b>`:''}</span>`).join('')}</div></div>
     <p class="note" style="margin:0">Ventas por mes de ${+RANIO-1} y ${RANIO} (base imponible). Cambia el año en el resumen comercial.</p>
-    <p class="note">Última compra: ${c.ultima_factura?fmtF(c.ultima_factura)+' (hace '+dias(c.ultima_factura)+' días)':'nunca'}${c.primera_factura?' · cliente desde '+fmtF(c.primera_factura):''}</p></div>
-  ${resumenCliente(c)}</div>
+    <p class="note">Última compra: ${c.ultima_factura?fmtF(c.ultima_factura)+' (hace '+dias(c.ultima_factura)+' días)':'nunca'}${c.primera_factura?' · cliente desde '+fmtF(c.primera_factura):''}</p></div></div>
   ${fichaClienteExtra(emp,cod)}
   <div class="card" data-ft="seguimiento"><h3>Seguimiento comercial</h3><div class="fg">
     <label>Situación<select data-s="estado">${opts(['Activo','Oportunidad abierta','En riesgo','Recuperar','Inactivo'],s.estado||'','—')}</select></label>
@@ -1338,9 +1339,9 @@ table.resumen tbody th.dsel:hover{color:var(--acc)}
 .fres .card{padding:14px 16px;gap:8px}
 @media (min-width:1180px){
   .fres{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
-  .fres>.card:first-child{display:flex;flex-direction:column}
-  .fres>.card:first-child .mchart{flex:1;display:flex;flex-direction:column;max-height:340px}
-  .fres>.card:first-child .mbars{flex:1;height:auto;min-height:105px}
+  .fres>.fventas{display:flex;flex-direction:column}
+  .fres>.fventas .mchart{flex:1;display:flex;flex-direction:column;max-height:340px}
+  .fres>.fventas .mbars{flex:1;height:auto;min-height:105px}
   .fres .resumen th,.fres .resumen td{padding:7px 10px}
   .fres table.resumen{min-width:0}
 }
